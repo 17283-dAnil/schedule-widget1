@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="color-scheme" content="dark light">
+<title>Расписание уроков</title>
+<meta name="claude:search" content="Виджет школьного расписания с темами Glass, Dark, Light, Classic. Нижняя навигация: «Главная», «Предметы» (чётная и нечётная недели), «Время» (звонки, перемены, наборы), «Вид» (темы, цвет, стекло). Нечётная неделя оформлена в чёрном. Похож на виджет расписания для главного экрана телефона.">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: #0e1014; color: #e9ecf3; font-family: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+
+/* ============ СЦЕНА С ОБОЯМИ ============ */
+.stage { position: relative; min-height: 440px; padding: 28px 16px; padding-top: max(28px, env(safe-area-inset-top)); display: grid; place-items: center; overflow: hidden; border-radius: 0 0 28px 28px; background-color: #dfe8f5; }
+.stage[data-wp="light"] { background: radial-gradient(circle at 16% 20%, #ff9fc6 0 70px, transparent 71px), radial-gradient(circle at 86% 26%, #8fd3ff 0 96px, transparent 97px), radial-gradient(circle at 72% 88%, #ffe08a 0 84px, transparent 85px), radial-gradient(circle at 22% 84%, #a7f0c8 0 66px, transparent 67px), linear-gradient(160deg, #e8f1ff, #fff0f6 55%, #fff8e1); }
+.stage[data-wp="dark"] { background: radial-gradient(circle at 15% 22%, #6d4bff 0 80px, transparent 81px), radial-gradient(circle at 88% 34%, #00c9b0 0 92px, transparent 93px), radial-gradient(circle at 70% 90%, #ff4f86 0 86px, transparent 87px), radial-gradient(circle at 20% 86%, #2f6bff 0 60px, transparent 61px), linear-gradient(160deg, #080b18, #141a33); }
+.stage[data-wp="vivid"] { background: radial-gradient(circle at 14% 24%, #ffe14d 0 76px, transparent 77px), radial-gradient(circle at 88% 30%, #27e3ff 0 94px, transparent 95px), radial-gradient(circle at 74% 90%, #ff3d81 0 84px, transparent 85px), radial-gradient(circle at 22% 86%, #3dff9a 0 62px, transparent 63px), linear-gradient(150deg, #ff7a3d, #7b3dff); }
+.stage[data-wp="app"][data-scheme="dark"] { background: radial-gradient(60% 45% at 18% 8%, rgba(30,130,170,.55), transparent 70%), radial-gradient(55% 45% at 95% 38%, rgba(100,70,190,.4), transparent 70%), radial-gradient(60% 45% at 8% 96%, rgba(20,130,95,.4), transparent 70%), linear-gradient(170deg, #0b1830, #0a1020 60%, #08130f); }
+.stage[data-wp="app"][data-scheme="light"] { background: radial-gradient(60% 45% at 18% 8%, rgba(125,211,252,.7), transparent 70%), radial-gradient(55% 45% at 95% 38%, rgba(196,181,253,.6), transparent 70%), radial-gradient(60% 45% at 8% 96%, rgba(110,231,183,.55), transparent 70%), linear-gradient(170deg, #eef5fc, #e6eef8 60%, #eaf6f1); }
+.stage[data-wp="clear"] { background: conic-gradient(#d9dce3 25%, #f4f5f8 0 50%, #d9dce3 0 75%, #f4f5f8 0) 0 0 / 24px 24px; }
+
+/* ============ ВИДЖЕТ ============ */
+.widget { --op: .55; --blur: 18px; --r: 26px; --accent: #6AA8FF; --on-accent: #fff; --accent-ink: var(--accent); --grad: linear-gradient(var(--accent), var(--accent)); --live: #34d399; --text: #fff; --text-2: color-mix(in srgb, var(--text) 66%, transparent); --tshadow: 0 1px 3px rgba(0,0,0,.28); --drop: 0 10px 30px rgba(8,16,36,.25), 0 2px 6px rgba(8,16,36,.12); --glow: 0 6px 18px color-mix(in srgb, var(--accent) 38%, transparent); --rim: linear-gradient(135deg, rgba(255,255,255,.25), rgba(255,255,255,.04) 50%, rgba(255,255,255,.12));
+  position: relative; isolation: isolate; width: min(100%, 400px); border-radius: var(--r); color: var(--text); text-shadow: var(--tshadow); overflow: hidden; animation: appear .7s cubic-bezier(.2,.8,.2,1) both; transition: border-radius .35s ease, width .35s ease; touch-action: pan-y; }
+.widget[data-size="compact"] { width: min(100%, 280px); }
+.widget[data-shadow="off"] { --drop: 0 0 0 0 transparent; --glow: 0 0 0 0 transparent; }
+@keyframes appear { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+.fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; }
+.fx-grain, .fx-sheen { display: none; }
+.fx-rim { padding: 1px; background: var(--rim); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.inner { position: relative; z-index: 2; padding: 2px 4px 8px; }
+
+.widget[data-theme="glass"] { background: linear-gradient(135deg, rgba(255,255,255, calc(var(--op) * .62)) 0%, rgba(255,255,255, calc(var(--op) * .22)) 55%, rgba(255,255,255, calc(var(--op) * .34)) 100%); -webkit-backdrop-filter: blur(var(--blur)) saturate(170%) brightness(1.05); backdrop-filter: blur(var(--blur)) saturate(170%) brightness(1.05); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.6), inset 0 -1px 2px rgba(255,255,255,.18), inset 0 0 26px rgba(255,255,255,.08); --rim: linear-gradient(135deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.18) 32%, rgba(255,255,255,.06) 58%, rgba(255,255,255,.65) 100%); }
+.widget[data-theme="glass"] .fx-grain { display: block; opacity: calc(.08 + var(--op) * .22); mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+.widget[data-theme="glass"] .fx-sheen { display: block; opacity: calc(.4 + var(--op) * .6); background: radial-gradient(120% 70% at 0% 0%, rgba(255,255,255,.5), transparent 55%), linear-gradient(115deg, transparent 18%, rgba(255,255,255,.2) 30%, rgba(255,255,255,.05) 38%, transparent 47%), radial-gradient(90% 60% at 100% 100%, rgba(255,255,255,.16), transparent 60%); }
+.widget[data-theme="glass"] .fx-sheen::before, .widget[data-theme="glass"] .fx-sheen::after { content: ""; position: absolute; left: 10%; right: 10%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent); }
+.widget[data-theme="glass"] .fx-sheen::before { top: 0; }
+.widget[data-theme="glass"] .fx-sheen::after { bottom: 0; opacity: .45; }
+
+.widget[data-theme="dark"] { background: rgba(20, 22, 30, var(--op)); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.12); }
+.widget[data-theme="dark"] .fx-sheen { display: block; background: linear-gradient(160deg, rgba(255,255,255,.07), transparent 40%); }
+
+.widget[data-theme="light"] { background: rgba(255, 255, 255, var(--op)); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.9); --rim: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.35)); --tshadow: 0 1px 0 rgba(255,255,255,.45); }
+
+.widget[data-theme="classic"] { --c1: #D18B20; --c2: #794000; background: linear-gradient(115deg, color-mix(in srgb, var(--c1) calc(var(--op) * 100%), transparent) 0%, color-mix(in srgb, var(--c2) calc(var(--op) * 100%), transparent) 100%); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); box-shadow: inset 0 1px 2px #ffffff50, inset 0 -2px 5px #00000018, var(--drop); --rim: linear-gradient(#ffffff25, #ffffff25); }
+.widget[data-theme="classic"] .fx-sheen { display: block; background: radial-gradient(ellipse at 12% 0%, #ffffff25 0%, transparent 45%), linear-gradient(160deg, #ffffff12 0%, transparent 45%, #00000012 100%); }
+
+.widget[data-clear="1"] { box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.widget[data-clear="1"] .fx { display: none; }
+
+/* ============ СОДЕРЖИМОЕ ============ */
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 6px 2px 10px; }
+.head-l { min-width: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: clamp(14px, 4.2vw, 16px); font-weight: 900; letter-spacing: .2px; line-height: 1.2; }
+.tag { font-size: 10px; letter-spacing: .8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); text-shadow: none; }
+.wk { font-size: 10px; letter-spacing: .8px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 14%, transparent); text-shadow: none; cursor: pointer; }
+[data-act="week"] { cursor: pointer; }
+.sub { margin-top: 2px; font-size: 10px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav { display: flex; gap: 6px; flex-shrink: 0; }
+.nav button { width: 25px; height: 25px; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 17px; line-height: 1; padding: 0 0 2px; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 0 1px 1px rgba(255,255,255,.25); transition: background-color .25s ease, transform .25s ease; text-shadow: none; }
+.nav button:hover { background: color-mix(in srgb, var(--text) 20%, transparent); }
+.nav button:active { transform: scale(.92); }
+
+.chips { display: flex; gap: 3px; padding: 4px 6px 4px; }
+.chips button { flex: 1; border: 0; padding: 4px 0; border-radius: calc(var(--r) * .4); font-size: 10px; font-weight: 700; cursor: pointer; color: var(--text-2); background: transparent; transition: background-color .35s ease, color .35s ease; text-shadow: none; }
+.chips button.active { background: var(--accent); color: var(--on-accent); }
+.chips button.today:not(.active) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+.list { padding: 2px 0 0; }
+.lesson { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 2px; border-radius: calc(var(--r) * .62); transition: background-color .6s ease, box-shadow .6s ease, opacity .6s ease; }
+.num { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 900; background: color-mix(in srgb, var(--text) 13%, transparent); transition: background-color .6s ease, color .6s ease; text-shadow: none; }
+.num::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
+.mid { min-width: 0; }
+.name { font-size: 13px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room { margin-top: 2px; font-size: 11px; color: var(--text-2); }
+.tm { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.t1 { font-size: 12.5px; font-weight: 900; }
+.t2 { margin-top: 1px; font-size: 9.5px; color: var(--text-2); }
+.prog { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--text) 16%, transparent); opacity: 0; overflow: hidden; transition: opacity .6s ease; }
+.prog::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform .9s linear; }
+.lesson.past { opacity: .5; }
+.lesson.next .num { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lesson.current { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 62%, transparent), var(--glow); }
+.lesson.current .num { background: var(--accent); color: var(--on-accent); }
+.lesson.current .num::after { animation: halo 2.8s ease-in-out infinite; }
+.lesson.current .prog { opacity: 1; }
+@keyframes halo { 0%, 100% { opacity: 0; transform: scale(.95); } 50% { opacity: .55; transform: scale(1.18); } }
+
+.brk { display: flex; align-items: center; gap: 8px; min-height: 16px; padding: 0 12px; font-size: 9.5px; color: var(--text-2); transition: opacity .6s ease; }
+.brk::before, .brk::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 30%, transparent), transparent); transition: background .6s ease; }
+.brk.nogap { min-height: 4px; }
+.brk.nogap .pill { display: none; }
+.brk .pill { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); white-space: nowrap; transition: background-color .6s ease, color .6s ease; text-shadow: none; }
+.brk.past { opacity: .5; }
+.brk.current { opacity: 1; color: var(--text); }
+.brk.current .pill { background: var(--accent); color: var(--on-accent); }
+.brk.current::before, .brk.current::after { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+
+.empty { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 84px; padding: 12px 12px 10px 10px; text-align: left; }
+.empty b { display: block; font-size: 15px; margin-bottom: 3px; }
+.empty span { font-size: 10.5px; color: var(--text-2); }
+.more { padding: 4px 14px 0; font-size: 11px; color: var(--text-2); text-align: center; }
+
+.widget[data-size="expanded"] { width: min(100%, 350px); }
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px 8px 2px; }
+.sum { padding: 5px 2px; border-radius: calc(var(--r) * .45); text-align: center; background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: inset 0 1px 1px rgba(255,255,255,.18); }
+.sum b { display: block; font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum span { display: block; margin-top: 1px; font-size: 8px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-2); }
+.daybar { padding: 6px 12px 1px; }
+.daybar-top { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 9.5px; color: var(--text-2); }
+.daybar-track { height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.daybar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); transform-origin: left center; transform: scaleX(var(--d, 0)); transition: transform .9s ease; }
+.lead { position: relative; flex-shrink: 0; }
+.ico { width: 34px; height: 34px; border-radius: 30%; display: grid; place-items: center; font-size: 17px; background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 0 1px 1px rgba(255,255,255,.3); transition: background-color .6s ease, box-shadow .6s ease; text-shadow: none; }
+.widget[data-size="expanded"] .lead .num { position: absolute; left: -5px; top: -5px; width: 16px; height: 16px; font-size: 9px; z-index: 1; }
+.widget[data-size="expanded"] .lead .num::after { display: none; }
+.widget[data-size="expanded"] .lesson { padding: 7px 8px 10px; }
+.widget[data-size="expanded"] .prog { bottom: 4px; }
+.lesson.current .ico { background: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 1px rgba(255,255,255,.3); }
+.namerow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.stpill { flex-shrink: 0; padding: 2px 7px; border-radius: 999px; font-size: 8px; letter-spacing: .6px; background: var(--accent); color: var(--on-accent); text-shadow: none; }
+.stpill:empty { display: none; }
+.meta { margin-top: 2px; font-size: 9.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eta { margin-top: 3px; font-size: 9.5px; font-weight: 700; }
+.eta:empty { display: none; }
+.hw { display: inline-block; max-width: 100%; margin-top: 4px; padding: 1px 7px; border-radius: 7px; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; background: color-mix(in srgb, var(--text) 9%, transparent); text-shadow: none; }
+.t3 { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; font-size: 9px; color: var(--text-2); background: color-mix(in srgb, var(--text) 9%, transparent); text-shadow: none; }
+.foot { margin: 6px 10px 0; padding: 6px 10px; border-radius: calc(var(--r) * .5); font-size: 10px; background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: inset 0 1px 1px rgba(255,255,255,.18); }
+.foot:empty { display: none; }
+
+/* ----- ТЕМА: SYSTEM ----- */
+.widget[data-theme="system"] { --grad: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #34d399)); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+.widget[data-theme="system"][data-scheme="dark"] { background: radial-gradient(120% 70% at 0% 0%, rgba(56,189,248,.12), transparent 55%), linear-gradient(160deg, rgba(18,26,46,var(--op)), rgba(9,13,25,var(--op))); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.07); --rim: linear-gradient(135deg, rgba(90,190,240,.6), rgba(90,190,240,.14) 50%, rgba(90,190,240,.3)); }
+.widget[data-theme="system"][data-scheme="light"] { background: radial-gradient(120% 70% at 0% 0%, rgba(56,189,248,.14), transparent 55%), linear-gradient(160deg, rgba(255,255,255,var(--op)), rgba(235,244,252,var(--op))); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.9); --rim: linear-gradient(135deg, rgba(30,130,200,.45), rgba(30,130,200,.12) 50%, rgba(30,130,200,.25)); --accent-ink: color-mix(in srgb, var(--accent) 62%, #06304f); }
+.widget[data-theme="system"] .tag, .widget[data-theme="system"] .chips button.active, .widget[data-theme="system"] .stpill, .widget[data-theme="system"] .lesson.current .num, .widget[data-theme="system"] .brk.current .pill { background: var(--grad); color: var(--on-accent); }
+.widget[data-theme="system"] .title { font-size: clamp(15px, 4.6vw, 18px); }
+.widget[data-theme="system"] .nav button { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-ink); box-shadow: none; }
+.widget[data-theme="system"] .chips { gap: 4px; padding: 5px 8px; }
+.widget[data-theme="system"] .chips button { border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-radius: 999px; padding: 5px 0; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.widget[data-theme="system"] .chips button.active { border-color: transparent; }
+.widget[data-theme="system"] .chips button.off:not(.active) { opacity: .45; }
+.widget[data-theme="system"] .num { border-radius: 9px; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.widget[data-theme="system"] .lesson.current .num { color: var(--on-accent); }
+.widget[data-theme="system"][data-size="expanded"] .lead .num { border-radius: 7px; }
+.widget[data-theme="system"] .ico { border-radius: 11px; }
+.widget[data-theme="system"] .tm { padding: 4px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.widget[data-theme="system"] .lesson.current { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mascot-wrap { flex-shrink: 0; color: var(--accent); }
+.mascot { display: block; width: 52px; height: 39px; }
+
+.widget[data-theme="system"][data-size="compact"] .tm { padding: 4px 8px; border-radius: 9px; }
+.widget[data-size="compact"] .head { padding-top: 8px; }
+.widget[data-size="compact"] .lesson { padding: 4px 6px; gap: 6px; grid-template-columns: auto 1fr auto; }
+.widget[data-size="compact"] .num { width: 19px; height: 19px; font-size: 10px; }
+.widget[data-size="compact"] .name { font-size: 12px; }
+.widget[data-size="compact"] .t1 { font-size: 11.5px; }
+.widget[data-size="compact"] .brk { min-height: 8px; }
+.widget[data-size="compact"] .brk .pill { display: none; }
+.widget[data-size="compact"] .brk::after { display: none; }
+.widget[data-size="compact"] .brk::before { background: linear-gradient(90deg, color-mix(in srgb, var(--text) 26%, transparent), transparent); }
+.widget[data-size="compact"] .brk.current::before { background: linear-gradient(90deg, var(--accent), transparent); }
+
+/* 4×2 */
+.hhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; padding: 10px 10px 4px 14px; }
+.hlabel { min-width: 0; font-size: 10px; font-weight: 900; letter-spacing: .9px; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hright { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.hright .nav { gap: 4px; }
+.hpill, .hlp { padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--live); background: color-mix(in srgb, var(--live) 15%, transparent); text-shadow: none; }
+.hlp { padding: 2px 8px; font-size: 9.5px; letter-spacing: .4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hpill:empty, .hlp:empty, .hchip:empty { display: none; }
+.hbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; padding: 2px 10px 10px 14px; }
+.hleft { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 4px; }
+.htitle { width: 100%; font-size: clamp(16px, 6.2vw, 23px); font-weight: 900; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar { width: 92%; height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.hbar.idle { opacity: .4; }
+.hbar i { display: block; height: 100%; border-radius: inherit; background: var(--grad); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform .9s linear; }
+.hchip { max-width: 100%; padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); text-shadow: none; }
+.hcol { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.hcard { min-width: 0; padding: 5px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.hcard small { display: block; font-size: 8.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hcard b { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmasc { margin-top: auto; align-self: flex-end; color: var(--accent); }
+.hmasc svg { display: block; width: 34px; height: 25px; }
+
+.widget[data-fmt="4x2"] { width: min(100%, 360px); aspect-ratio: 2 / 1; }
+.widget[data-fmt="4x2"] .inner { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.widget[data-fmt="4x2"] .head { padding: 8px 6px 2px 10px; }
+.widget[data-fmt="4x2"] .title { font-size: 14px; }
+.widget[data-fmt="4x2"] .nav button { width: 22px; height: 22px; font-size: 15px; }
+.widget[data-fmt="4x2"] .list { flex: 1; min-height: 0; overflow: hidden; }
+.widget[data-fmt="4x2"] .lesson { padding: 3px 6px; }
+.widget[data-fmt="4x2"] .name { font-size: 12px; }
+.widget[data-fmt="4x2"] .more { display: none; }
+.widget[data-fmt="4x2"] .empty { min-height: 0; height: 100%; padding: 4px 10px 8px; }
+.widget[data-fmt="4x2"] .mascot { width: 44px; height: 33px; }
+@media (max-width: 380px) { .widget[data-fmt="4x2"] .sub { display: none; } }
+
+/* ----- НЕЧЁТНАЯ НЕДЕЛЯ: чёрное оформление (поверх любой темы) ----- */
+.widget[data-week="odd"][data-theme] { background: rgba(0, 0, 0, max(var(--op), .86)); box-shadow: var(--drop), inset 0 1px 1px rgba(255,255,255,.14); --rim: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,.06) 50%, rgba(255,255,255,.22)); --accent-ink: var(--accent); }
+.widget[data-week="odd"] .fx-grain, .widget[data-week="odd"] .fx-sheen { display: none; }
+.widget[data-week="odd"][data-clear="1"] { background: none; box-shadow: none; }
+.widget[data-week="odd"] .wk { background: #fff; color: #000; }
+
+@media (prefers-reduced-motion: reduce) {
+  .widget, .lesson.current .num::after { animation: none; }
+  .lesson, .num, .brk, .prog, .prog::after { transition: none; }
+  .pane { animation: none !important; }
+}
+
+/* ============ ПРИЛОЖЕНИЕ: Glassmorphism, тёмная/светлая схема ============ */
+:root { --bg: #0b1020; --fg: #eaf0fb; --mut: #9aa7bf; --glass: rgba(22,30,52,.58); --glass-s: rgba(22,30,52,.9); --in: rgba(255,255,255,.07); --line: rgba(255,255,255,.13); --ac: #38BDF8; --on-ac: #04223a; --dng: #ff8aa0; --wrn: #ffb86b; --sh: 0 8px 28px rgba(0,0,0,.28); color-scheme: dark; }
+html[data-ui="light"] { --bg: #e9f0fa; --fg: #12203a; --mut: #5a6b86; --glass: rgba(255,255,255,.66); --glass-s: rgba(255,255,255,.92); --in: rgba(18,32,58,.06); --line: rgba(18,32,58,.12); --dng: #d6335a; --wrn: #b45f06; --sh: 0 8px 28px rgba(30,50,90,.14); color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg); color: var(--fg); min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: none; transition: background-color .4s ease, color .4s ease; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60% 40% at 12% 0%, color-mix(in srgb, var(--ac) 38%, transparent), transparent 70%), radial-gradient(55% 40% at 100% 35%, rgba(150,110,255,.28), transparent 70%), radial-gradient(60% 40% at 0% 100%, rgba(40,200,150,.22), transparent 70%); }
+button, select, input, summary { touch-action: manipulation; }
+
+.app { max-width: 560px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom)); }
+.view { display: grid; gap: 14px; animation: viewIn .34s cubic-bezier(.2,.8,.2,1) both; }
+.view[hidden] { display: none; }
+@keyframes viewIn { from { opacity: 0; transform: translateX(var(--dx, 0)); } to { opacity: 1; transform: none; } }
+.vh h1 { margin: 6px 4px 2px; font-size: 26px; letter-spacing: .2px; }
+.vh p { margin: 0 4px; font-size: 13px; color: var(--mut); }
+
+.stage { min-height: 0; padding: 22px 12px; border-radius: 26px; border: 1px solid var(--line); box-shadow: var(--sh); }
+#slotLook { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 4; }
+#slotLook .stage { max-height: 46vh; max-height: 46dvh; overflow: auto; }
+
+.card { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); border: 1px solid var(--line); border-radius: 22px; padding: 14px; box-shadow: var(--sh); }
+.card h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .9px; text-transform: uppercase; color: var(--mut); }
+.lbl { margin: 14px 0 6px; font-size: 13px; color: var(--mut); }
+.hint { margin: 8px 0 0; font-size: 12.5px; color: var(--mut); line-height: 1.45; }
+.hint.warn { color: var(--wrn); }
+.sep { height: 1px; margin: 16px 0 4px; background: var(--line); }
+
+input[type=text], input[type=time], input[type=number], select { font: inherit; font-size: 16px; color: var(--fg); background: var(--in); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; min-height: 44px; min-width: 0; width: 100%; }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--ac); outline-offset: 1px; }
+input::placeholder { color: var(--mut); opacity: .8; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--ac); }
+input[type=color] { width: 44px; height: 36px; padding: 0; border: 0; background: none; }
+input[type=checkbox] { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 50px; height: 30px; border-radius: 999px; background: var(--in); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background-color .25s ease; }
+input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--fg); opacity: .8; transition: transform .25s cubic-bezier(.3,1.4,.5,1), background-color .25s; }
+input[type=checkbox]:checked { background: var(--ac); }
+input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--on-ac); opacity: 1; }
+
+.btn { min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--in); color: var(--fg); font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .2s ease, transform .15s ease, opacity .2s; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--ac); color: var(--on-ac); border-color: transparent; }
+.btn.armed { background: var(--dng); color: #1a0a10; border-color: transparent; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btns .btn { flex: 1 1 auto; }
+.ib { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 17px; cursor: pointer; }
+.ib:disabled { opacity: .3; }
+.ib.dng { color: var(--dng); }
+
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; background: var(--in); border: 1px solid var(--line); }
+.seg button { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--mut); font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .25s ease, color .25s ease; }
+.seg button.active { background: var(--ac); color: var(--on-ac); }
+.seg button.even.active { background: #fff; color: #0b1020; }
+.seg button.odd { background: #000; color: #f4f6fb; }
+.seg button.odd.active { box-shadow: inset 0 0 0 2px #fff; }
+
+.row { display: grid; grid-template-columns: 104px 1fr 46px; gap: 10px; align-items: center; margin: 8px 0; font-size: 14px; }
+.row output { text-align: right; color: var(--mut); font-size: 13px; }
+.row.sw { grid-template-columns: 1fr auto; min-height: 44px; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.swatches button[data-c] { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.swatches button.active { border-color: var(--fg); }
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+
+.days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 14px 0 4px; }
+.days button { display: grid; gap: 1px; justify-items: center; min-height: 52px; padding: 6px 0; border-radius: 14px; border: 1px solid var(--line); background: var(--in); color: var(--fg); cursor: pointer; transition: background-color .25s ease; }
+.days b { font-size: 14px; }
+.days small { font-size: 11px; color: var(--mut); }
+.days button.active { background: var(--ac); color: var(--on-ac); border-color: transparent; }
+.days button.active small { color: inherit; opacity: .8; }
+
+.lc { display: grid; gap: 8px; padding: 10px; margin: 8px 0; border-radius: 18px; background: var(--in); border: 1px solid var(--line); animation: viewIn .25s ease both; }
+.lc-top { display: grid; grid-template-columns: 30px 1fr 40px 40px; gap: 8px; align-items: center; }
+.lc-n { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: color-mix(in srgb, var(--ac) 22%, transparent); }
+.lc-meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mut); }
+.lc-meta span { flex: 1; }
+.lc-meta.nt span { color: var(--wrn); }
+.lc-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lc-more .full { grid-column: 1 / -1; }
+
+.trow { display: grid; grid-template-columns: 28px 1fr 1fr 40px; gap: 6px; align-items: center; margin: 6px 0; }
+.trow .n { text-align: center; font-size: 13px; font-weight: 800; color: var(--mut); }
+.brow { display: flex; align-items: center; gap: 8px; margin: 2px 0 2px 34px; font-size: 12.5px; color: var(--mut); }
+.brow input { width: 84px; min-height: 36px; }
+.gen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.fl { display: grid; gap: 4px; font-size: 12px; color: var(--mut); }
+.nm { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.dm { display: grid; grid-template-columns: 34px 1fr; gap: 8px 10px; align-items: center; font-size: 14px; color: var(--mut); }
+.fold > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; color: var(--fg); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "▾"; margin-left: auto; color: var(--mut); transition: transform .25s; }
+.fold[open] > summary::after { transform: rotate(180deg); }
+
+/* нижняя панель навигации */
+.bnav { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; border-radius: 26px; background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.3); transition: transform .3s ease; }
+.bnav i { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 20px; background: color-mix(in srgb, var(--ac) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 50%, transparent); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .38s cubic-bezier(.3,1.25,.4,1); }
+.bnav button { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 7px 0 5px; border: 0; background: transparent; color: var(--mut); font-size: 11px; font-weight: 700; cursor: pointer; transition: color .25s ease; }
+.bnav button.active { color: var(--fg); }
+.bnav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.typing .bnav { transform: translateY(160%); }
+
+/* уведомления */
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); width: min(92vw, 420px); display: grid; gap: 8px; z-index: 30; pointer-events: none; }
+.typing .toasts { bottom: 16px; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; min-height: 48px; border-radius: 16px; background: var(--glass-s); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: var(--sh); animation: viewIn .3s cubic-bezier(.2,.8,.2,1) both; transition: opacity .25s, transform .25s; }
+.toast span { flex: 1; font-size: 14px; line-height: 1.35; }
+.toast button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--ac); font-weight: 800; font-size: 14px; cursor: pointer; }
+.toast.err { border-color: var(--dng); }
+.toast.out { opacity: 0; transform: translateY(8px); }
+.saved { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 14px; z-index: 30; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--glass-s); border: 1px solid var(--line); opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none; }
+.saved.on { opacity: 1; transform: none; }
+
+input.tin { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+@media (max-width: 360px) { .row { grid-template-columns: 86px 1fr 40px; } .gen { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .view, .lc, .toast { animation: none; } .bnav i, .seg button, .btn { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="saved" id="saved" aria-live="polite">✓ Сохранено</div>
+<datalist id="subjList"></datalist>
+
+<main class="app">
+
+  <section class="view" id="v-home">
+    <header class="vh"><h1>Расписание</h1><p id="homeInfo"></p></header>
+    <div id="slotHome">
+      <section class="stage" id="stage" data-wp="app">
+        <div class="widget" id="widget" data-theme="glass" data-size="expanded" data-shadow="on">
+          <i class="fx fx-grain"></i>
+          <i class="fx fx-sheen"></i>
+          <i class="fx fx-rim"></i>
+          <div class="inner" id="inner"></div>
+        </div>
+      </section>
+    </div>
+    <div class="card">
+      <div class="seg" id="homeWeek"></div>
+      <div class="qa">
+        <button class="btn pri" id="goDay">Изменить этот день</button>
+        <button class="btn" id="goTime">Звонки</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-subj" hidden>
+    <header class="vh"><h1>Предметы</h1><p>Только список уроков и их порядок</p></header>
+    <div class="card" id="subjBox"></div>
+  </section>
+
+  <section class="view" id="v-time" hidden>
+    <header class="vh"><h1>Время</h1><p>Только звонки и перемены</p></header>
+    <div class="card" id="timeBox"></div>
+  </section>
+
+  <section class="view" id="v-look" hidden>
+    <header class="vh"><h1>Вид</h1><p>Тема, цвет, прозрачность и размытие</p></header>
+    <div id="slotLook"></div>
+
+    <div class="card">
+      <h2>Тема виджета</h2>
+      <div class="seg" id="segTheme">
+        <button data-v="system">Система</button>
+        <button data-v="glass">Glass</button>
+        <button data-v="dark">Dark</button>
+        <button data-v="light">Light</button>
+        <button data-v="classic">Classic</button>
+      </div>
+      <div class="lbl">Вариант виджета</div>
+      <div class="seg" id="segSize">
+        <button data-v="4x2">4×2</button>
+        <button data-v="compact">Компактный</button>
+        <button data-v="expanded">Подробный</button>
+      </div>
+      <div class="lbl">Режим приложения</div>
+      <div class="seg" id="segScheme">
+        <button data-v="auto">Как в системе</button>
+        <button data-v="dark">Тёмный</button>
+        <button data-v="light">Светлый</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Цвет и стекло</h2>
+      <div class="swatches" id="swatches"></div>
+      <div class="row"><span>Прозрачность</span><input type="range" id="rOp" min="0" max="100" step="1"><output id="oOp"></output></div>
+      <div class="row"><span>Размытие</span><input type="range" id="rBlur" min="0" max="40" step="1"><output id="oBlur"></output></div>
+      <div class="row"><span>Скругление</span><input type="range" id="rRad" min="0" max="40" step="1"><output id="oRad"></output></div>
+      <div class="row sw"><span>Тени и свечение</span><input type="checkbox" id="cShadow"></div>
+      <div class="row sw"><span>Цвет текста подбирать автоматически</span><input type="checkbox" id="cTextAuto"></div>
+      <div class="row sw"><span>Свой цвет текста</span><input type="color" id="textInput"></div>
+      <div class="btns">
+        <button class="btn" id="btnClear">Прозрачный фон</button>
+        <button class="btn" id="btnPreset">Сбросить тему</button>
+      </div>
+      <p class="hint">Настройки хранятся отдельно для каждой темы. Нечётная неделя всегда чёрная.</p>
+    </div>
+
+    <div class="card">
+      <h2>Фон предпросмотра</h2>
+      <div class="seg" id="segWp">
+        <button data-v="app">Приложение</button>
+        <button data-v="light">Светлые</button>
+        <button data-v="dark">Тёмные</button>
+        <button data-v="vivid">Яркие</button>
+        <button data-v="clear">Сетка</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Проверка выделения урока</h2>
+      <div class="row sw"><span>Подставить своё время</span><input type="checkbox" id="simOn"></div>
+      <div class="qa">
+        <select id="simDay" aria-label="День"></select>
+        <input type="text" id="simTime" aria-label="Время">
+      </div>
+      <div class="btns">
+        <button class="btn" id="simM">− 15 мин</button>
+        <button class="btn" id="simP">+ 15 мин</button>
+        <button class="btn" id="simNow">Сейчас</button>
+      </div>
+      <p class="hint">Позволяет увидеть выделение текущего урока и перемены вне учебных часов. Работает для любой недели.</p>
+    </div>
+
+    <div class="btns"><button class="btn" id="btnAll">Сбросить всё к умолчанию</button></div>
+  </section>
+
+</main>
+
+<nav class="bnav" id="bnav" aria-label="Разделы">
+  <i></i>
+  <button data-t="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Главная</button>
+  <button data-t="subj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3"/></svg>Предметы</button>
+  <button data-t="time"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Время</button>
+  <button data-t="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Вид</button>
+</nav>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+  var DAYS_S = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  var KEY_S = 'sw.settings.v3';
+  var KEY_P = 'sw.subjects.v1';   /* только предметы */
+  var KEY_T = 'sw.times.v1';      /* только время звонков */
+  var KEY_OLD = 'sw.schedule.v1'; /* старый формат (миграция) */
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var mql = window.matchMedia('(prefers-color-scheme: dark)');
+  function scheme() {
+    var s = settings && settings.scheme;
+    return s === 'dark' || s === 'light' ? s : (mql.matches ? 'dark' : 'light');
+  }
+  function wpIsLight() { return settings.wp === 'app' ? scheme() === 'light' : !!WP_LIGHT[settings.wp]; }
+  var onSchemeChange = function () { if (settings.scheme === 'auto') applyTheme(); };
+  if (mql.addEventListener) mql.addEventListener('change', onSchemeChange);
+  else if (mql.addListener) mql.addListener(onSchemeChange);
+
+  var PRESETS = {
+    system:  { op: 0.96, blur: 0,  r: 26, accent: '#38BDF8' },
+    glass:   { op: 0.55, blur: 18, r: 26, accent: '#6AA8FF' },
+    dark:    { op: 0.92, blur: 10, r: 22, accent: '#7C8CFF' },
+    light:   { op: 0.90, blur: 10, r: 22, accent: '#3B7BFF' },
+    classic: { op: 1.00, blur: 0,  r: 22, accent: '#FFC857' }
+  };
+  var TEXT_DEFAULT = { dark: '#F4F6FB', light: '#16202E', classic: '#FFFFFF' };
+  var WP_LIGHT = { light: true, dark: false, vivid: false, clear: true };
+  var SWATCHES = ['#6AA8FF', '#FF7AA8', '#7CE3A6', '#FFC857', '#B59CFF', '#FF8A5B'];
+
+  /* ---------- хранилище ---------- */
+  var bootErr = [], booted = false, pending = {}, saveTimer = 0, warned = false, savedTimer = 0;
+  function load(key) {
+    var raw = null;
+    try { raw = localStorage.getItem(key); } catch (e) { return null; }
+    if (raw == null) return null;
+    try { return JSON.parse(raw); } catch (e) {
+      try { localStorage.setItem(key + '.bak', raw); } catch (_) {}
+      bootErr.push(key); return null;
+    }
+  }
+  /* автосохранение с задержкой: не пишем в память на каждый символ */
+  function save(key, v) { pending[key] = v; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
+  function flush() {
+    clearTimeout(saveTimer);
+    var ok = true, any = false;
+    for (var k in pending) { any = true; try { localStorage.setItem(k, JSON.stringify(pending[k])); } catch (e) { ok = false; } }
+    pending = {};
+    if (!any) return;
+    if (ok) {
+      if (!booted) return;
+      var el = $('saved'); el.classList.add('on');
+      clearTimeout(savedTimer); savedTimer = setTimeout(function () { el.classList.remove('on'); }, 1300);
+    } else if (!warned) { warned = true; toast('Не удалось сохранить: память браузера недоступна или заполнена', { kind: 'err' }); }
+  }
+  function toast(msg, o) {
+    o = o || {};
+    var box = $('toasts'), t = h('div', 'toast' + (o.kind === 'err' ? ' err' : ''));
+    t.appendChild(h('span', '', msg));
+    var rm = function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 260); };
+    if (o.fn) {
+      var b = h('button', '', o.label || 'Отменить');
+      b.addEventListener('click', function () { o.fn(); rm(); });
+      t.appendChild(b);
+    }
+    box.appendChild(t);
+    while (box.children.length > 2) box.firstChild.remove();
+    setTimeout(rm, o.fn ? 5500 : 2800);
+  }
+  /* опасное действие: второе нажатие в течение 3 с подтверждает */
+  function armBtn(btn, label, fn) {
+    var orig = btn.textContent, t = 0;
+    function off() { delete btn.dataset.armed; btn.textContent = orig; btn.classList.remove('armed'); }
+    btn.addEventListener('click', function () {
+      if (btn.dataset.armed) { clearTimeout(t); off(); fn(); }
+      else { btn.dataset.armed = '1'; btn.textContent = label; btn.classList.add('armed'); t = setTimeout(off, 3000); }
+    });
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function defaultSettings() {
+    var themes = {};
+    for (var k in PRESETS) themes[k] = Object.assign({}, PRESETS[k]);
+    return {
+      theme: 'system', size: '4x2', shadow: true, scheme: 'auto',
+      textAuto: true, text: '#FFFFFF', wp: 'app', tab: 'home', weekFlip: false,
+      themes: themes, sim: { on: false, day: 0, time: '10:15' }
+    };
+  }
+  function mergeSettings(s) {
+    var d = defaultSettings();
+    if (!s || typeof s !== 'object') return d;
+    var out = Object.assign({}, d, s);
+    out.themes = {};
+    for (var k in PRESETS) out.themes[k] = Object.assign({}, PRESETS[k], (s.themes || {})[k] || {});
+    out.sim = Object.assign({}, d.sim, s.sim || {});
+    if (!PRESETS[out.theme]) out.theme = 'system';
+    if (['home', 'subj', 'time', 'look'].indexOf(out.tab) < 0) out.tab = 'home';
+    return out;
+  }
+
+  /* ---------- ВРЕМЯ: наборы звонков ---------- */
+  var TIMES = [['08:30','09:15'],['09:25','10:10'],['10:25','11:10'],['11:25','12:10'],['12:25','13:10'],['13:20','14:05'],['14:15','15:00']];
+  function toMin(t) { var p = String(t || '0:0').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmt(m) { m = Math.max(0, Math.min(1439, m)); return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
+  function genSlots(first, dur, brk, n) {
+    var out = [], s = toMin(first);
+    for (var i = 0; i < n; i++) {
+      var e = s + dur;
+      if (e > 1439) break;
+      out.push({ start: fmt(s), end: fmt(e) });
+      s = e + brk;
+    }
+    return out;
+  }
+  function defaultTimes() {
+    return {
+      sets: [
+        { id: 't1', name: 'Основное', slots: TIMES.map(function (t) { return { start: t[0], end: t[1] }; }) },
+        { id: 't2', name: 'Сокращённое', slots: genSlots('08:30', 30, 5, 7) }
+      ],
+      dayMap: ['t1', 't1', 't1', 't1', 't1', 't1']
+    };
+  }
+  function validTimes(t) {
+    return t && Array.isArray(t.sets) && t.sets.length && Array.isArray(t.dayMap) && t.sets.every(function (s) {
+      return s && typeof s.id === 'string' && Array.isArray(s.slots);
+    });
+  }
+
+  /* ---------- ПРЕДМЕТЫ: без времени, порядок = номер урока ---------- */
+  var TEACHERS = {
+    'Математика': 'Иванова А. П.', 'Алгебра': 'Иванова А. П.', 'Геометрия': 'Иванова А. П.',
+    'Русский язык': 'Соколова Е. В.', 'Литература': 'Соколова Е. В.',
+    'Физика': 'Петров Д. С.', 'История': 'Громов И. Н.', 'Обществознание': 'Громов И. Н.',
+    'Английский язык': 'Миллер К. О.', 'Физкультура': 'Беляев С. А.',
+    'Химия': 'Орлова Т. М.', 'Биология': 'Орлова Т. М.', 'Информатика': 'Кузнецов Р. Л.',
+    'География': 'Лебедева Н. Ю.', 'ОБЖ': 'Беляев С. А.', 'Музыка': 'Фомина Я. Р.',
+    'Технология': 'Смирнов В. К.', 'Классный час': 'Иванова А. П.'
+  };
+  var HW = {
+    'Математика': 'Стр. 84, №5–9', 'Алгебра': '№245, 247', 'Геометрия': 'Теорема §12',
+    'Русский язык': 'Упр. 112', 'Литература': 'Читать гл. 3', 'Физика': 'Параграф 23',
+    'История': 'Пересказ §14', 'Английский язык': 'Unit 5, слова', 'Химия': 'Задачи 1–4',
+    'Биология': 'Конспект §8', 'География': 'Контурная карта'
+  };
+  function ds(subjects, rooms) {
+    return subjects.map(function (s, i) { return { subject: s, teacher: TEACHERS[s] || '', room: rooms[i] || '', hw: HW[s] || '' }; });
+  }
+  function defaultDays() {
+    return [
+      ds(['Математика','Русский язык','Физика','История','Английский язык','Физкультура'], ['214','108','305','212','116','Зал']),
+      ds(['Алгебра','Литература','Химия','Биология','Информатика'], ['214','108','310','301','204']),
+      ds(['Геометрия','Английский язык','География','Физика','ОБЖ','Музыка'], ['214','116','220','305','112','Актовый']),
+      ds(['Русский язык','Математика','История','Физкультура','Технология'], ['108','214','212','Зал','Мастерская']),
+      ds(['Алгебра','Литература','Физика','Обществознание','Классный час'], ['214','108','305','213','214']),
+      []
+    ];
+  }
+  function defaultSubj() { return { even: defaultDays(), odd: defaultDays() }; }
+  function validDays(a) { return Array.isArray(a) && a.length === 6 && a.every(Array.isArray); }
+  function validSubj(s) { return s && validDays(s.even) && validDays(s.odd); }
+  function cleanLesson(l) {
+    l = l || {};
+    return {
+      subject: String(l.subject == null ? '' : l.subject),
+      teacher: String(l.teacher === undefined ? (TEACHERS[l.subject] || '') : l.teacher || ''),
+      room: String(l.room || ''),
+      hw: String(l.hw === undefined ? (HW[l.subject] || '') : l.hw || '')
+    };
+  }
+  function subjFromOld(old) {
+    var days = old.map(function (d) { return d.map(cleanLesson); });
+    return { even: clone(days), odd: clone(days) };
+  }
+  function timesFromOld(old) {
+    var best = old.reduce(function (a, d) { return d.length > a.length ? d : a; }, []);
+    var t = defaultTimes();
+    if (best.length) {
+      var slots = best.filter(function (l) { return l.start && l.end; }).map(function (l) { return { start: l.start, end: l.end }; });
+      if (slots.length) t.sets[0].slots = slots;
+    }
+    return t;
+  }
+
+  var settings = mergeSettings(load(KEY_S));
+  var subj = load(KEY_P), times = load(KEY_T);
+  var old = load(KEY_OLD); if (!validDays(old)) old = null;
+  if (!validSubj(subj)) subj = old ? subjFromOld(old) : defaultSubj();
+  if (!validTimes(times)) times = old ? timesFromOld(old) : defaultTimes();
+  function normalize() {
+    ['even', 'odd'].forEach(function (w) { subj[w] = subj[w].map(function (d) { return d.map(cleanLesson); }); });
+    times.sets.forEach(function (s) {
+      s.name = String(s.name || 'Набор');
+      s.slots = s.slots.filter(function (x) { return x && x.start && x.end; }).map(function (x) { return { start: x.start, end: x.end }; });
+    });
+    var ids = times.sets.map(function (s) { return s.id; });
+    for (var i = 0; i < 6; i++) if (ids.indexOf(times.dayMap[i]) < 0) times.dayMap[i] = ids[0];
+    times.dayMap = times.dayMap.slice(0, 6);
+  }
+  normalize();
+  function saveSubj() { save(KEY_P, subj); }
+  function saveTimes() { save(KEY_T, times); }
+  saveSubj(); saveTimes();
+
+  function cur() { return settings.themes[settings.theme]; }
+
+  /* ---------- неделя ---------- */
+  var viewWeek = 'odd';
+  function isoWeek(d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var n = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - n);
+    var y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - y) / 864e5 + 1) / 7);
+  }
+  function weekNow() {
+    var odd = isoWeek(new Date()) % 2 === 1;
+    if (settings.weekFlip) odd = !odd;
+    return odd ? 'odd' : 'even';
+  }
+  function otherWeek(w) { return w === 'odd' ? 'even' : 'odd'; }
+  function wkName(w) { return w === 'odd' ? 'нечётная' : 'чётная'; }
+  function isLiveWeek() { return settings.sim.on || viewWeek === weekNow(); }
+
+  /* ---------- сборка расписания: предметы + время ---------- */
+  function setFor(day) {
+    var id = times.dayMap[day];
+    return times.sets.filter(function (s) { return s.id === id; })[0] || times.sets[0];
+  }
+  function lessonsOf(day, week) {
+    week = week || viewWeek;
+    var sl = setFor(day).slots, out = [], src = subj[week][day] || [];
+    for (var i = 0; i < src.length; i++) {
+      var t = sl[i];
+      if (!t || !t.start || !t.end) break;
+      out.push({ subject: src[i].subject, teacher: src[i].teacher, room: src[i].room, hw: src[i].hw, start: t.start, end: t.end });
+    }
+    return out;
+  }
+  function nextDay(from, week) {
+    for (var k = 1; k <= 6; k++) {
+      var d = (from + k) % 6, w = (from + k >= 6) ? otherWeek(week) : week;
+      if (lessonsOf(d, w).length) return { d: d, w: w };
+    }
+    return null;
+  }
+
+  /* ---------- время ---------- */
+  function nowState() {
+    if (settings.sim.on) return { dow: +settings.sim.day, min: toMin(settings.sim.time) };
+    var d = new Date();
+    return { dow: (d.getDay() + 6) % 7, min: d.getHours() * 60 + d.getMinutes() };
+  }
+  function isLive(st) { return st.dow === viewDay && isLiveWeek(); }
+  function todayIdx() { var d = nowState().dow; return d < 6 ? d : -1; }
+  function pl(n) {
+    var a = n % 10, b = n % 100;
+    return (b > 10 && b < 20) ? 'уроков' : a === 1 ? 'урок' : (a > 1 && a < 5) ? 'урока' : 'уроков';
+  }
+  function lum(hex) {
+    var n = parseInt(hex.replace('#', ''), 16);
+    return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+  }
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  /* ---------- применение настроек ---------- */
+  var w = $('widget'), inner = $('inner'), stage = $('stage');
+
+  function applyTheme() {
+    var t = settings.theme, c = cur();
+    w.dataset.theme = t;
+    w.dataset.week = viewWeek;
+    w.dataset.scheme = scheme();
+    stage.dataset.scheme = scheme();
+    w.dataset.size = settings.size === '4x2' ? 'compact' : settings.size;
+    w.dataset.fmt = settings.size === '4x2' ? '4x2' : '';
+    w.dataset.shadow = settings.shadow ? 'on' : 'off';
+    w.dataset.clear = (c.op < 0.02 && c.blur < 1) ? '1' : '0';
+    w.style.setProperty('--op', c.op);
+    w.style.setProperty('--blur', c.blur + 'px');
+    w.style.setProperty('--r', c.r + 'px');
+    w.style.setProperty('--accent', c.accent);
+    var accLight = lum(c.accent) > (t === 'system' ? 0.5 : 0.62);
+    w.style.setProperty('--on-accent', accLight ? (t === 'system' ? '#04223a' : '#1a1a1a') : '#ffffff');
+
+    var text;
+    if (!settings.textAuto) text = settings.text;
+    else if (viewWeek === 'odd') text = '#F4F6FB';
+    else if (t === 'system') text = scheme() === 'dark' ? '#EAF2FB' : '#0F2236';
+    else if (t === 'glass') text = wpIsLight() ? '#142033' : '#FFFFFF';
+    else text = TEXT_DEFAULT[t];
+    w.style.setProperty('--text', text);
+    w.style.setProperty('--tshadow', lum(text) > 0.5 ? '0 1px 3px rgba(0,0,0,.28)' : '0 1px 0 rgba(255,255,255,.45)');
+    w.style.setProperty('--live', lum(text) > 0.5 ? '#34d399' : '#0b8a5c');
+    stage.dataset.wp = settings.wp;
+    applyUi();
+  }
+
+  /* ---------- отрисовка ---------- */
+  var viewDay = 0, editDay = 0, renderedStart = 0, animToken = 0, wVisible = true, dirty = false, curTab = -1;
+
+  function isCompact() { return settings.size === 'compact' || settings.size === '4x2'; }
+  function winN() { return settings.size === '4x2' ? 3 : 4; }
+
+  function windowRange(lessons) {
+    var n = lessons.length;
+    var N = winN();
+    if (!isCompact() || n <= N) return 0;
+    var f = 0, st = nowState();
+    if (isLive(st)) {
+      f = -1;
+      for (var i = 0; i < n; i++) { if (toMin(lessons[i].end) > st.min) { f = i; break; } }
+      if (f < 0) f = n - 1;
+    }
+    return Math.min(f, n - N);
+  }
+
+  var MASCOT = '<svg class="mascot" viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<g fill="currentColor"><rect x="5" y="2" width="5" height="1"/><rect x="3" y="3" width="9" height="1"/>' +
+    '<rect x="2" y="4" width="11" height="3"/><rect x="3" y="7" width="9" height="1"/></g>' +
+    '<g fill="#0b1530"><rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="7" y="6" width="2" height="1"/></g>' +
+    '<g fill="currentColor" opacity=".6"><rect x="12" y="0" width="2" height="1"/><rect x="13" y="1" width="1" height="1"/><rect x="12" y="2" width="2" height="1"/></g></svg>';
+  var ICONS = [['математ','📐'],['алгебр','📐'],['геометр','📐'],['русск','📖'],['литератур','📖'],['физкульт','🏃'],['физик','⚛️'],['истор','🏛️'],['англ','🔤'],['язык','🔤'],['хим','🧪'],['биолог','🧬'],['информат','💻'],['географ','🌍'],['обж','🦺'],['музык','🎵'],['технолог','🛠️'],['обществ','⚖️'],['классн','🏫'],['изо','🎨'],['рисов','🎨']];
+  function iconFor(s) {
+    s = String(s || '').toLowerCase();
+    for (var i = 0; i < ICONS.length; i++) if (s.indexOf(ICONS[i][0]) >= 0) return ICONS[i][1];
+    return '📚';
+  }
+  function hm(min) {
+    var hh = Math.floor(min / 60), mm = min % 60;
+    var s = (hh ? hh + ' ч ' : '') + (mm ? mm + ' мин' : '');
+    return s.trim() || '0 мин';
+  }
+  function sumCell(val, label) {
+    var c = h('div', 'sum');
+    c.append(h('b', '', val), h('span', '', label));
+    return c;
+  }
+  function buildSummary(lessons) {
+    var wrap = h('div');
+    wrap.setAttribute('data-swap', '');
+    var first = lessons[0], last = lessons[lessons.length - 1];
+    var sm = h('div', 'summary');
+    sm.append(
+      sumCell(String(lessons.length), pl(lessons.length)),
+      sumCell(first.start, 'начало'),
+      sumCell(last.end, 'конец'),
+      sumCell(hm(Math.max(0, toMin(last.end) - toMin(first.start))), 'в школе')
+    );
+    var bar = h('div', 'daybar');
+    bar.hidden = true;
+    var top = h('div', 'daybar-top');
+    top.append(h('span', 'dl'), h('span', 'dr'));
+    var track = h('div', 'daybar-track');
+    track.appendChild(h('div', 'daybar-fill'));
+    bar.append(top, track);
+    wrap.append(sm, bar);
+    return wrap;
+  }
+
+  /* ---------- формат 4×2 ---------- */
+  var heroKey = '';
+
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+    return hh ? hh + ':' + pad2(mm) + ':' + pad2(ss) : mm + ':' + pad2(ss);
+  }
+  function heroNowSec() {
+    var st = nowState();
+    return st.min * 60 + (settings.sim.on ? 0 : new Date().getSeconds());
+  }
+  function roomText(l) {
+    if (l.room) return /^\d/.test(l.room) ? 'Кабинет ' + l.room : l.room;
+    return l.teacher || '';
+  }
+  function heroState() {
+    var lessons = lessonsOf(viewDay), st = nowState(), m = st.min;
+    var o = { lessons: lessons, kind: 'day', idx: 0 };
+    if (!lessons.length) { o.kind = 'off'; return o; }
+    if (!isLive(st)) return o;
+    var i;
+    for (i = 0; i < lessons.length; i++) {
+      if (m >= toMin(lessons[i].start) && m < toMin(lessons[i].end)) { o.kind = 'now'; o.idx = i; return o; }
+    }
+    for (i = 0; i < lessons.length; i++) {
+      if (toMin(lessons[i].start) > m) { o.kind = i === 0 ? 'before' : 'break'; o.idx = i; return o; }
+    }
+    o.kind = 'after'; o.idx = -1;
+    return o;
+  }
+  function cardOf(l, pre) {
+    var sub = pre + l.start + '–' + l.end;
+    if (l.room) sub += ' · ' + (/^\d/.test(l.room) ? 'каб. ' + l.room : l.room);
+    return { sub: sub, title: l.subject || 'Без названия' };
+  }
+  function heroCards(S) {
+    var out = [], Ls = S.lessons, i;
+    if (S.kind !== 'off' && S.kind !== 'after') {
+      for (i = S.idx + 1; i < Ls.length && out.length < 2; i++) out.push(cardOf(Ls[i], ''));
+    }
+    if (out.length < 2) {
+      var nd = nextDay(viewDay, viewWeek);
+      if (nd && !(nd.d === viewDay && nd.w === viewWeek)) {
+        var N = lessonsOf(nd.d, nd.w);
+        for (i = 0; i < N.length && out.length < 2; i++) out.push(cardOf(N[i], DAYS_S[nd.d] + ' · '));
+      }
+    }
+    return out;
+  }
+
+  function renderHero() {
+    var S = heroState(), L = S.lessons[S.idx];
+    heroKey = viewDay + '|' + viewWeek + '|' + S.kind + '|' + S.idx;
+
+    var labels = { now: 'СЕЙЧАС ИДЁТ УРОК', 'break': 'ПЕРЕМЕНА', before: 'СКОРО НАЧАЛО', after: 'УРОКИ ЗАКОНЧИЛИСЬ', off: 'ВЫХОДНОЙ' };
+    var label = (S.kind === 'day' ? DAYS[viewDay].toUpperCase() : labels[S.kind]) + ' · ' + (viewWeek === 'odd' ? 'НЕЧЁТ' : 'ЧЁТ');
+
+    var head = h('div', 'hhead');
+    var lab = h('div', 'hlabel', label);
+    lab.setAttribute('data-swap', '');
+    lab.dataset.act = 'week';
+    var hr = h('div', 'hright');
+    hr.appendChild(h('span', 'hpill'));
+    var nav = h('div', 'nav');
+    var bp = h('button', '', '‹'); bp.dataset.act = 'prev'; bp.setAttribute('aria-label', 'Предыдущий день');
+    var bn = h('button', '', '›'); bn.dataset.act = 'next'; bn.setAttribute('aria-label', 'Следующий день');
+    nav.append(bp, bn);
+    hr.appendChild(nav);
+    head.append(lab, hr);
+
+    var body = h('div', 'hbody');
+    body.setAttribute('data-swap', '');
+    var left = h('div', 'hleft');
+    var lp = '', title = '', chip = '';
+    if (S.kind === 'off') { title = 'Выходной'; chip = 'Уроков нет'; }
+    else if (S.kind === 'after') {
+      title = 'На сегодня всё';
+      var nd = nextDay(viewDay, viewWeek);
+      if (nd) chip = ((nd.w === viewWeek && nd.d === viewDay + 1) ? 'Завтра' : DAYS[nd.d]) + ' в ' + lessonsOf(nd.d, nd.w)[0].start;
+    } else {
+      lp = (S.idx + 1) + '-й УРОК · ' + L.start + '–' + L.end;
+      title = L.subject || 'Без названия';
+      chip = roomText(L);
+    }
+    var bar = h('div', 'hbar' + (S.kind === 'now' ? '' : ' idle'));
+    bar.appendChild(h('i'));
+    left.append(h('span', 'hlp', lp), h('div', 'htitle', title), bar, h('span', 'hchip', chip));
+
+    var col = h('div', 'hcol');
+    heroCards(S).forEach(function (c) {
+      var card = h('div', 'hcard');
+      card.append(h('small', '', c.sub), h('b', '', c.title));
+      col.appendChild(card);
+    });
+    var mw = h('div', 'hmasc');
+    mw.innerHTML = MASCOT;
+    col.appendChild(mw);
+
+    body.append(left, col);
+    inner.replaceChildren(head, body);
+    updateHeroLive(S);
+  }
+
+  function updateHeroLive(S) {
+    var pill = inner.querySelector('.hpill'), bar = inner.querySelector('.hbar');
+    if (!pill) return;
+    var now = heroNowSec(), L = S.lessons[S.idx], txt = '', p = 0;
+    if (S.kind === 'now') {
+      var s = toMin(L.start) * 60, e = toMin(L.end) * 60;
+      txt = 'До конца ' + fmtClock(e - now);
+      p = e > s ? Math.min(1, Math.max(0, (now - s) / (e - s))) : 0;
+    } else if (S.kind === 'break') txt = 'До звонка ' + fmtClock(toMin(L.start) * 60 - now);
+    else if (S.kind === 'before') txt = 'До начала ' + fmtClock(toMin(L.start) * 60 - now);
+    else if (S.kind === 'day') txt = S.lessons.length + ' ' + pl(S.lessons.length);
+    if (pill.textContent !== txt) pill.textContent = txt;
+    if (bar) bar.style.setProperty('--p', p.toFixed(4));
+  }
+
+  function heroTick() {
+    var S = heroState();
+    var key = viewDay + '|' + viewWeek + '|' + S.kind + '|' + S.idx;
+    if (key !== heroKey) render();
+    else updateHeroLive(S);
+  }
+
+  function render() {
+    if (!wVisible) { dirty = true; return; }
+    dirty = false;
+    if (settings.size === '4x2') { renderHero(); return; }
+    var lessons = lessonsOf(viewDay);
+    var compact = isCompact();
+    var today = todayIdx();
+
+    var head = h('div', 'head');
+    var left = h('div', 'head-l');
+    left.setAttribute('data-swap', '');
+    var title = h('div', 'title');
+    title.appendChild(h('span', '', DAYS[viewDay]));
+    var wk = h('span', 'wk', viewWeek === 'odd' ? 'НЕЧЁТ' : 'ЧЁТ');
+    wk.dataset.act = 'week'; wk.setAttribute('role', 'button'); wk.setAttribute('aria-label', 'Сменить неделю');
+    title.appendChild(wk);
+    if (viewDay === today && isLiveWeek()) title.appendChild(h('span', 'tag', 'СЕГОДНЯ'));
+    left.appendChild(title);
+    left.appendChild(h('div', 'sub'));
+    var nav = h('div', 'nav');
+    var bp = h('button', '', '‹'); bp.dataset.act = 'prev'; bp.setAttribute('aria-label', 'Предыдущий день');
+    var bn = h('button', '', '›'); bn.dataset.act = 'next'; bn.setAttribute('aria-label', 'Следующий день');
+    nav.append(bp, bn);
+    head.append(left, nav);
+
+    var nodes = [head];
+
+    if (!compact) {
+      var chips = h('div', 'chips');
+      DAYS_S.forEach(function (d, i) {
+        var b = h('button', (i === viewDay ? 'active ' : '') + (i === today && isLiveWeek() ? 'today ' : '') + (!lessonsOf(i).length ? 'off' : ''), d);
+        b.dataset.day = i;
+        chips.appendChild(b);
+      });
+      nodes.push(chips);
+      if (lessons.length) nodes.push(buildSummary(lessons));
+    }
+
+    var list = h('div', 'list');
+    list.setAttribute('data-swap', '');
+    var start = windowRange(lessons);
+    renderedStart = start;
+
+    if (!lessons.length) {
+      var em = h('div', 'empty');
+      var et = h('div');
+      et.append(h('b', '', 'Выходной'), h('span', '', 'Уроков нет, отдыхайте'));
+      var mw = h('div', 'mascot-wrap');
+      mw.innerHTML = MASCOT;
+      em.append(et, mw);
+      list.appendChild(em);
+    } else {
+      var end = compact ? Math.min(start + winN(), lessons.length) : lessons.length;
+      for (var i = start; i < end; i++) {
+        var L = lessons[i];
+        var row = h('div', 'lesson');
+        row.dataset.i = i;
+        var num = h('div', 'num', String(i + 1));
+        var lead = num;
+        var mid = h('div', 'mid');
+        if (compact) {
+          mid.appendChild(h('div', 'name', L.subject || 'Без названия'));
+        } else {
+          lead = h('div', 'lead');
+          lead.append(h('div', 'ico', iconFor(L.subject)), num);
+          var nr = h('div', 'namerow');
+          nr.append(h('div', 'name', L.subject || 'Без названия'), h('span', 'stpill'));
+          mid.appendChild(nr);
+          var info = [];
+          if (L.teacher) info.push(L.teacher);
+          if (L.room) info.push(/^\d/.test(L.room) ? 'каб. ' + L.room : L.room);
+          if (info.length) mid.appendChild(h('div', 'meta', info.join(' · ')));
+          mid.appendChild(h('div', 'eta'));
+          if (L.hw) mid.appendChild(h('div', 'hw', 'ДЗ: ' + L.hw));
+        }
+        var tm = h('div', 'tm');
+        tm.appendChild(h('div', 't1', L.start));
+        if (!compact) {
+          tm.appendChild(h('div', 't2', '– ' + L.end));
+          tm.appendChild(h('div', 't3', Math.max(0, toMin(L.end) - toMin(L.start)) + ' мин'));
+        }
+        row.append(lead, mid, tm, h('i', 'prog'));
+        list.appendChild(row);
+
+        if (i < end - 1) {
+          var gap = toMin(lessons[i + 1].start) - toMin(L.end);
+          var b = h('div', 'brk' + (gap > 0 ? '' : ' nogap'));
+          b.dataset.after = i;
+          if (gap > 0) b.appendChild(h('span', 'pill', 'Перемена ' + gap + ' мин'));
+          list.appendChild(b);
+        }
+      }
+      if (compact && end < lessons.length) list.appendChild(h('div', 'more', 'Ещё ' + (lessons.length - end) + ' ' + pl(lessons.length - end)));
+    }
+    nodes.push(list);
+    if (!compact && lessons.length) {
+      var foot = h('div', 'foot');
+      foot.setAttribute('data-swap', '');
+      nodes.push(foot);
+    }
+    inner.replaceChildren.apply(inner, nodes);
+    updateLive();
+  }
+
+  function updateLive() {
+    var lessons = lessonsOf(viewDay);
+    var st = nowState(), live = isLive(st), m = st.min;
+    var curIdx = -1, brkIdx = -1, nextIdx = -1, i;
+
+    if (live) {
+      for (i = 0; i < lessons.length; i++) {
+        if (m >= toMin(lessons[i].start) && m < toMin(lessons[i].end)) { curIdx = i; break; }
+      }
+      if (curIdx < 0) {
+        for (i = 0; i < lessons.length - 1; i++) {
+          if (m >= toMin(lessons[i].end) && m < toMin(lessons[i + 1].start)) { brkIdx = i; break; }
+        }
+        for (i = 0; i < lessons.length; i++) {
+          if (toMin(lessons[i].start) > m) { nextIdx = i; break; }
+        }
+      }
+    }
+
+    if (curIdx >= 0 && curIdx + 1 < lessons.length) nextIdx = curIdx + 1;
+
+    inner.querySelectorAll('.lesson').forEach(function (row) {
+      var k = +row.dataset.i, l = lessons[k];
+      if (!l) return;
+      var s = toMin(l.start), e = toMin(l.end);
+      var isCur = k === curIdx;
+      row.classList.toggle('current', isCur);
+      row.classList.toggle('past', live && m >= e);
+      row.classList.toggle('next', k === nextIdx);
+      var p = isCur && e > s ? Math.min(1, Math.max(0, (m - s) / (e - s))) : 0;
+      row.style.setProperty('--p', p.toFixed(3));
+      var pill = row.querySelector('.stpill'), eta = row.querySelector('.eta');
+      if (pill) pill.textContent = isCur ? 'ИДЁТ' : (k === nextIdx ? 'ДАЛЕЕ' : '');
+      if (eta) {
+        if (isCur) eta.textContent = 'ещё ' + hm(e - m) + ' · пройдено ' + Math.round(p * 100) + '%';
+        else if (k === nextIdx) eta.textContent = 'начнётся через ' + hm(s - m);
+        else if (live && m >= e) eta.textContent = 'завершён';
+        else eta.textContent = '';
+      }
+    });
+    inner.querySelectorAll('.brk').forEach(function (b) {
+      var k = +b.dataset.after, nx = lessons[k + 1];
+      b.classList.toggle('current', k === brkIdx);
+      b.classList.toggle('past', !!(live && nx && m >= toMin(nx.start)));
+    });
+
+    var bar = inner.querySelector('.daybar');
+    if (bar && lessons.length) {
+      var f0 = toMin(lessons[0].start), l0 = toMin(lessons[lessons.length - 1].end);
+      bar.hidden = !(live && m >= f0 && m < l0 && l0 > f0);
+      if (!bar.hidden) {
+        var dp = (m - f0) / (l0 - f0);
+        bar.querySelector('.daybar-fill').style.setProperty('--d', dp.toFixed(3));
+        bar.querySelector('.dl').textContent = 'Ход дня · ' + Math.round(dp * 100) + '%';
+        bar.querySelector('.dr').textContent = 'до конца ' + hm(l0 - m);
+      }
+    }
+    var foot = inner.querySelector('.foot');
+    if (foot) {
+      var fn = curIdx >= 0 ? curIdx + 1 : nextIdx, ft = '';
+      if (lessons.length && live) {
+        if (fn >= 0 && fn < lessons.length) {
+          var NX = lessons[fn];
+          ft = (curIdx >= 0 ? 'Затем: ' : (brkIdx >= 0 ? 'После перемены: ' : 'Первый урок: ')) +
+            NX.subject + ' в ' + NX.start +
+            (NX.room ? (/^\d/.test(NX.room) ? ', каб. ' + NX.room : ', ' + NX.room) : '');
+        } else if (m >= toMin(lessons[lessons.length - 1].end)) ft = 'Все уроки на сегодня закончились';
+        else if (curIdx >= 0) ft = 'Это последний урок на сегодня';
+      }
+      foot.textContent = ft;
+    }
+
+    var sub = inner.querySelector('.sub');
+    if (!sub) return;
+    var text;
+    if (!lessons.length) text = 'Занятий нет';
+    else if (live && curIdx >= 0) text = curIdx + 1 + '-й урок идёт · ещё ' + (toMin(lessons[curIdx].end) - m) + ' мин';
+    else if (live && brkIdx >= 0) text = 'Перемена · звонок через ' + (toMin(lessons[brkIdx + 1].start) - m) + ' мин';
+    else if (live && m < toMin(lessons[0].start)) text = 'Уроки начнутся в ' + lessons[0].start;
+    else if (live) text = 'Уроки на сегодня закончились';
+    else text = lessons.length + ' ' + pl(lessons.length) + ' · ' + lessons[0].start + '–' + lessons[lessons.length - 1].end;
+    sub.textContent = text;
+  }
+
+  function tick() {
+    if (!wVisible) return;
+    if (settings.size === '4x2') { heroTick(); return; }
+    var lessons = lessonsOf(viewDay);
+    if (isCompact() && windowRange(lessons) !== renderedStart) render();
+    else updateLive();
+  }
+
+  /* ---------- плавная смена дней ---------- */
+  function swapEls() { return Array.prototype.slice.call(inner.querySelectorAll('[data-swap]')); }
+
+  function switchDay(next, dir) {
+    next = (next + 6) % 6;
+    if (next === viewDay) return;
+    var tok = ++animToken;
+    if (reduce) { viewDay = next; render(); return; }
+
+    var outs = swapEls().map(function (el) {
+      return el.animate(
+        [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(' + (-dir * 18) + 'px)' }],
+        { duration: 150, easing: 'ease-in', fill: 'forwards' }
+      ).finished;
+    });
+    Promise.all(outs).catch(function () {}).then(function () {
+      if (tok !== animToken) return;
+      viewDay = next;
+      render();
+      swapEls().forEach(function (el) {
+        el.animate(
+          [{ opacity: 0, transform: 'translateX(' + (dir * 18) + 'px)' }, { opacity: 1, transform: 'translateX(0)' }],
+          { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }
+        );
+      });
+    });
+  }
+
+  function setWeek(wk) {
+    if (wk === viewWeek) return;
+    viewWeek = wk;
+    applyTheme();
+    render();
+    if (curTab === 1) buildSubj();
+    syncHome();
+    toast('Показана ' + wkName(wk) + ' неделя');
+  }
+
+  w.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act],[data-day]');
+    if (!t) return;
+    if (t.dataset.act === 'prev') switchDay(viewDay - 1, -1);
+    else if (t.dataset.act === 'next') switchDay(viewDay + 1, 1);
+    else if (t.dataset.act === 'week') setWeek(otherWeek(viewWeek));
+    else if (t.dataset.day != null) { var d = +t.dataset.day; switchDay(d, d > viewDay ? 1 : -1); }
+  });
+
+  var sx = null;
+  w.addEventListener('pointerdown', function (e) { sx = e.clientX; });
+  w.addEventListener('pointerup', function (e) {
+    if (sx == null) return;
+    var dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 48) switchDay(viewDay + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  });
+  w.addEventListener('pointercancel', function () { sx = null; });
+
+  /* ---------- настройки оформления ---------- */
+  function persist() { save(KEY_S, settings); }
+  function refreshAll() { applyTheme(); render(); }
+
+  function segBind(id, key, onChange) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      settings[key] = b.dataset.v;
+      persist(); sync(); onChange();
+    });
+  }
+  segBind('segTheme', 'theme', refreshAll);
+  segBind('segSize', 'size', refreshAll);
+  segBind('segWp', 'wp', applyTheme);
+  segBind('segScheme', 'scheme', applyTheme);
+
+  function rangeBind(id, outId, key, scale, unit) {
+    $(id).addEventListener('input', function (e) {
+      cur()[key] = +e.target.value / scale;
+      $(outId).textContent = e.target.value + unit;
+      persist(); applyTheme();
+    });
+  }
+  rangeBind('rOp', 'oOp', 'op', 100, '%');
+  rangeBind('rBlur', 'oBlur', 'blur', 1, 'px');
+  rangeBind('rRad', 'oRad', 'r', 1, 'px');
+
+  $('cShadow').addEventListener('change', function (e) { settings.shadow = e.target.checked; persist(); applyTheme(); });
+  $('cTextAuto').addEventListener('change', function (e) { settings.textAuto = e.target.checked; persist(); applyTheme(); });
+  $('textInput').addEventListener('input', function (e) {
+    settings.text = e.target.value; settings.textAuto = false;
+    $('cTextAuto').checked = false; persist(); applyTheme();
+  });
+
+  function buildSwatches() {
+    var box = $('swatches');
+    box.replaceChildren();
+    SWATCHES.forEach(function (c) {
+      var b = h('button'); b.style.background = c; b.dataset.c = c; b.setAttribute('aria-label', c);
+      box.appendChild(b);
+    });
+    var inp = document.createElement('input');
+    inp.type = 'color'; inp.id = 'accentInput'; inp.title = 'Свой цвет';
+    box.appendChild(inp);
+    var rs = h('button', 'btn', 'По теме'); rs.id = 'accentReset'; box.appendChild(rs);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'accentReset') cur().accent = PRESETS[settings.theme].accent;
+      else if (b.dataset.c) cur().accent = b.dataset.c;
+      else return;
+      persist(); sync(); applyTheme(); updateLive();
+    });
+    inp.addEventListener('input', function (e) { cur().accent = e.target.value; persist(); sync(); applyTheme(); });
+  }
+
+  $('btnClear').addEventListener('click', function () { cur().op = 0; cur().blur = 0; persist(); sync(); applyTheme(); });
+  $('btnPreset').addEventListener('click', function () {
+    settings.themes[settings.theme] = Object.assign({}, PRESETS[settings.theme]);
+    persist(); sync(); applyTheme();
+  });
+  armBtn($('btnAll'), 'Нажмите ещё раз — сбросить всё', function () {
+    settings = defaultSettings(); subj = defaultSubj(); times = defaultTimes();
+    persist(); saveSubj(); saveTimes();
+    viewWeek = weekNow(); editSet = times.sets[0].id; editDay = 0;
+    sync(); pickInitialDay(); editDay = viewDay; applyTheme(); render(); showTab(settings.tab); toast('Всё сброшено к настройкам по умолчанию');
+  });
+
+  DAYS.forEach(function (d, i) { var o = document.createElement('option'); o.value = i; o.textContent = d; $('simDay').appendChild(o); });
+  function simChange() {
+    settings.sim.on = $('simOn').checked;
+    settings.sim.day = +$('simDay').value;
+    settings.sim.time = $('simTime').value || '10:15';
+    persist();
+    if (settings.sim.on) viewDay = settings.sim.day;
+    render();
+  }
+  $('simOn').addEventListener('change', simChange);
+  $('simDay').addEventListener('change', simChange);
+  enhanceTime($('simTime'));
+  $('simTime').addEventListener('change', simChange);
+  function simGo(day, min) {
+    min = ((min % 1440) + 1440) % 1440;
+    settings.sim.on = true; settings.sim.day = day; settings.sim.time = pad2(Math.floor(min / 60)) + ':' + pad2(min % 60);
+    persist(); sync(); viewDay = day; render();
+  }
+  $('simM').addEventListener('click', function () { simGo(+settings.sim.day, toMin(settings.sim.time) - 15); });
+  $('simP').addEventListener('click', function () { simGo(+settings.sim.day, toMin(settings.sim.time) + 15); });
+  $('simNow').addEventListener('click', function () {
+    var d = new Date(), dow = (d.getDay() + 6) % 7;
+    simGo(dow < 6 ? dow : 0, d.getHours() * 60 + d.getMinutes());
+  });
+
+  function sync() {
+    var c = cur();
+    Array.prototype.forEach.call($('segTheme').children, function (b) { b.classList.toggle('active', b.dataset.v === settings.theme); });
+    Array.prototype.forEach.call($('segSize').children, function (b) { b.classList.toggle('active', b.dataset.v === settings.size); });
+    Array.prototype.forEach.call($('segWp').children, function (b) { b.classList.toggle('active', b.dataset.v === settings.wp); });
+    Array.prototype.forEach.call($('segScheme').children, function (b) { b.classList.toggle('active', b.dataset.v === settings.scheme); });
+    $('rOp').value = Math.round(c.op * 100);   $('oOp').textContent = Math.round(c.op * 100) + '%';
+    $('rBlur').value = c.blur;                  $('oBlur').textContent = c.blur + 'px';
+    $('rRad').value = c.r;                      $('oRad').textContent = c.r + 'px';
+    $('cShadow').checked = settings.shadow;
+    $('cTextAuto').checked = settings.textAuto;
+    $('textInput').value = settings.text;
+    $('accentInput').value = c.accent;
+    Array.prototype.forEach.call($('swatches').querySelectorAll('button[data-c]'), function (b) {
+      b.classList.toggle('active', b.dataset.c.toLowerCase() === c.accent.toLowerCase());
+    });
+    $('simOn').checked = settings.sim.on;
+    $('simDay').value = settings.sim.day;
+    $('simTime').value = settings.sim.time;
+  }
+
+  /* ---------- оформление приложения (светлая/тёмная схема, акцент) ---------- */
+  function applyUi() {
+    var r = document.documentElement, c = cur();
+    r.dataset.ui = scheme();
+    r.style.setProperty('--ac', c.accent);
+    r.style.setProperty('--on-ac', lum(c.accent) > 0.55 ? '#0b1020' : '#ffffff');
+    var m = document.querySelector('meta[name=theme-color]');
+    if (m) m.content = scheme() === 'dark' ? '#0b1020' : '#e9f0fa';
+  }
+
+  /* ---------- нижняя навигация ---------- */
+  var TABS = ['home', 'subj', 'time', 'look'];
+  function showTab(name) {
+    var i = TABS.indexOf(name);
+    if (i < 0) { i = 0; name = 'home'; }
+    var prev = curTab < 0 ? '' : TABS[curTab], dir = curTab < 0 ? 0 : (i > curTab ? 1 : -1);
+    curTab = i;
+    if (name === 'subj' && prev === 'home') editDay = viewDay;
+    settings.tab = name; persist();
+    TABS.forEach(function (t) {
+      var v = $('v-' + t);
+      if (t === name) v.style.setProperty('--dx', dir * 28 + 'px');
+      v.hidden = t !== name;
+    });
+    Array.prototype.forEach.call($('bnav').querySelectorAll('button'), function (b) {
+      var on = b.dataset.t === name;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+    $('bnav').style.setProperty('--i', i);
+    wVisible = name === 'home' || name === 'look';
+    if (wVisible) {
+      var slot = $(name === 'home' ? 'slotHome' : 'slotLook');
+      if (stage.parentNode !== slot) slot.appendChild(stage);
+      if (dirty) render();
+    }
+    if (name === 'home') syncHome();
+    else if (name === 'subj') buildSubj();
+    else if (name === 'time') buildTimes();
+    window.scrollTo(0, 0);
+  }
+  $('bnav').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (b && b.dataset.t !== TABS[curTab]) showTab(b.dataset.t);
+  });
+  $('goDay').addEventListener('click', function () { showTab('subj'); });
+  $('goTime').addEventListener('click', function () { showTab('time'); });
+  /* на Android клавиатура поднимает фиксированную панель: прячем её на время ввода */
+  document.addEventListener('focusin', function (e) {
+    if (e.target.matches && e.target.matches('input:not([type=checkbox]):not([type=range]):not([type=color]),select')) document.body.classList.add('typing');
+  });
+  document.addEventListener('focusout', function () { setTimeout(function () {
+    var a = document.activeElement;
+    if (!(a && a.matches && a.matches('input:not([type=checkbox]):not([type=range]):not([type=color]),select'))) document.body.classList.remove('typing');
+  }, 120); });
+
+  function weekSeg(box, onPick) {
+    box.replaceChildren();
+    [['even', 'Чётная'], ['odd', 'Нечётная']].forEach(function (a) {
+      var b = h('button', a[0] + (viewWeek === a[0] ? ' active' : ''), a[1]);
+      b.addEventListener('click', function () { onPick(a[0]); });
+      box.appendChild(b);
+    });
+  }
+  function syncHome() {
+    weekSeg($('homeWeek'), setWeek);
+    $('homeInfo').textContent = 'Сейчас идёт ' + wkName(weekNow()) + ' неделя';
+  }
+
+  function refreshWidget() { viewDay = editDay; render(); }
+
+  /* отмена: снимок данных до изменения */
+  function undoable(msg, kind, fn) {
+    var snap = clone(kind === 's' ? subj : times);
+    fn();
+    toast(msg, { label: 'Отменить', fn: function () {
+      if (kind === 's') { subj = snap; saveSubj(); if (curTab === 1) buildSubj(); }
+      else { times = snap; saveTimes(); if (curTab === 2) buildTimes(); }
+      refreshWidget();
+    } });
+  }
+
+  function inp(type, value, ph, cls, onInput) {
+    var i = document.createElement('input');
+    i.type = type; i.value = value || ''; if (ph) i.placeholder = ph; if (cls) i.className = cls;
+    i.addEventListener('input', onInput);
+    return i;
+  }
+  function icon(txt, label, onClick, cls) {
+    var b = h('button', 'ib' + (cls ? ' ' + cls : ''), txt);
+    b.setAttribute('aria-label', label); b.addEventListener('click', onClick);
+    return b;
+  }
+
+  /* ---------- вкладка «Предметы»: только список уроков ---------- */
+  var openRow = -1;
+  function fillList() {
+    var set = {};
+    Object.keys(TEACHERS).forEach(function (k) { set[k] = 1; });
+    ['even', 'odd'].forEach(function (wk) { subj[wk].forEach(function (d) { d.forEach(function (l) { if (l.subject.trim()) set[l.subject.trim()] = 1; }); }); });
+    $('subjList').replaceChildren.apply($('subjList'), Object.keys(set).sort().map(function (k) {
+      var o = document.createElement('option'); o.value = k; return o;
+    }));
+  }
+
+  function buildSubj() {
+    var box = $('subjBox');
+    box.replaceChildren();
+    fillList();
+
+    var wkSeg = h('div', 'seg');
+    weekSeg(wkSeg, setWeek);
+    box.appendChild(wkSeg);
+
+    var fr = h('label', 'row sw');
+    var fc = document.createElement('input'); fc.type = 'checkbox'; fc.checked = !!settings.weekFlip;
+    fc.addEventListener('change', function () {
+      settings.weekFlip = fc.checked; persist();
+      viewWeek = weekNow(); applyTheme(); render(); syncHome(); buildSubj();
+      toast('Сейчас ' + wkName(weekNow()) + ' неделя');
+    });
+    fr.append(h('span', '', 'Поменять чётность местами'), fc);
+    box.appendChild(fr);
+
+    var dg = h('div', 'days');
+    DAYS_S.forEach(function (d, i) {
+      var n = subj[viewWeek][i].length;
+      var b = h('button', i === editDay ? 'active' : '');
+      b.append(h('b', '', d), h('small', '', n ? String(n) : '—'));
+      b.addEventListener('click', function () { editDay = i; openRow = -1; buildSubj(); refreshWidget(); });
+      dg.appendChild(b);
+    });
+    box.appendChild(dg);
+    box.appendChild(h('div', 'lbl', DAYS[editDay] + ' · ' + wkName(viewWeek) + ' неделя'));
+
+    var day = subj[viewWeek][editDay], slots = setFor(editDay).slots;
+    if (!day.length) box.appendChild(h('p', 'hint', 'В этот день уроков нет. Добавьте первый.'));
+    if (day.length > slots.length) box.appendChild(h('p', 'hint warn', 'Для уроков после ' + slots.length + '-го не задано время. Добавьте звонки на вкладке «Время», иначе они не появятся в виджете.'));
+
+    day.forEach(function (L, i) {
+      var card = h('div', 'lc');
+      var top = h('div', 'lc-top');
+      var si = inp('text', L.subject, 'Предмет', '', function (e) { L.subject = e.target.value; saveSubj(); refreshWidget(); });
+      si.setAttribute('list', 'subjList'); si.setAttribute('autocomplete', 'off'); si.setAttribute('aria-label', (i + 1) + ' урок');
+      top.append(h('div', 'lc-n', String(i + 1)), si,
+        icon(openRow === i ? '▴' : '⋯', 'Подробнее', function () { openRow = openRow === i ? -1 : i; buildSubj(); }),
+        icon('×', 'Удалить урок', function () {
+          undoable('Урок удалён', 's', function () { day.splice(i, 1); saveSubj(); openRow = -1; buildSubj(); refreshWidget(); });
+        }, 'dng'));
+      card.appendChild(top);
+
+      var sl = slots[i];
+      var meta = h('div', 'lc-meta' + (sl ? '' : ' nt'));
+      var info = [sl ? sl.start + '–' + sl.end : 'нет времени'];
+      if (L.room) info.push('каб. ' + L.room);
+      meta.appendChild(h('span', '', info.join(' · ')));
+      var up = icon('↑', 'Выше', function () { var t = day[i]; day[i] = day[i - 1]; day[i - 1] = t; saveSubj(); buildSubj(); refreshWidget(); });
+      var dn = icon('↓', 'Ниже', function () { var t = day[i]; day[i] = day[i + 1]; day[i + 1] = t; saveSubj(); buildSubj(); refreshWidget(); });
+      up.disabled = i === 0; dn.disabled = i === day.length - 1;
+      meta.append(up, dn);
+      card.appendChild(meta);
+
+      if (openRow === i) {
+        var more = h('div', 'lc-more');
+        more.append(
+          inp('text', L.teacher, 'Учитель', '', function (e) { L.teacher = e.target.value; saveSubj(); refreshWidget(); }),
+          inp('text', L.room, 'Кабинет', '', function (e) { L.room = e.target.value; saveSubj(); refreshWidget(); }),
+          inp('text', L.hw, 'Домашнее задание', 'full', function (e) { L.hw = e.target.value; saveSubj(); refreshWidget(); })
+        );
+        card.appendChild(more);
+      }
+      box.appendChild(card);
+    });
+
+    var btns = h('div', 'btns');
+    var add = h('button', 'btn pri', '+ Добавить урок');
+    add.addEventListener('click', function () {
+      var last = day[day.length - 1];
+      if (last && !last.subject.trim()) {
+        var all = box.querySelectorAll('.lc-top input'); all[all.length - 1].focus();
+        toast('Сначала заполните пустой урок'); return;
+      }
+      if (day.length >= 12) { toast('Не больше 12 уроков в день', { kind: 'err' }); return; }
+      day.push({ subject: '', teacher: '', room: '', hw: '' });
+      saveSubj(); buildSubj(); refreshWidget();
+      var s = box.querySelectorAll('.lc-top input'); if (s.length) s[s.length - 1].focus();
+    });
+    btns.appendChild(add);
+    var oth = subj[otherWeek(viewWeek)][editDay];
+    if (!day.length && oth.length) {
+      var cp = h('button', 'btn', 'Скопировать с ' + (viewWeek === 'odd' ? 'чётной' : 'нечётной'));
+      cp.addEventListener('click', function () {
+        undoable('День скопирован', 's', function () { subj[viewWeek][editDay] = clone(oth); saveSubj(); buildSubj(); refreshWidget(); });
+      });
+      btns.appendChild(cp);
+    }
+    var rs = h('button', 'btn', 'Сбросить день');
+    rs.addEventListener('click', function () {
+      undoable('День сброшен', 's', function () { subj[viewWeek][editDay] = defaultDays()[editDay]; openRow = -1; saveSubj(); buildSubj(); refreshWidget(); });
+    });
+    btns.appendChild(rs);
+    box.appendChild(btns);
+  }
+
+  /* ---------- вкладка «Время»: только звонки ---------- */
+  var editSet = times.sets[0].id;
+  function curSet() {
+    return times.sets.filter(function (x) { return x.id === editSet; })[0] || (editSet = times.sets[0].id, times.sets[0]);
+  }
+  function numField(value, min, max, onChange) {
+    var i = document.createElement('input');
+    i.type = 'number'; i.min = min; i.max = max; i.setAttribute('inputmode', 'numeric'); i.value = value;
+    i.addEventListener('change', onChange);
+    return i;
+  }
+  function timeField(value, label, onChange) {
+    var i = document.createElement('input');
+    i.value = value; enhanceTime(i); i.setAttribute('aria-label', label);
+    i.addEventListener('change', onChange);
+    return i;
+  }
+  /* поле времени: цифровая клавиатура вместо стрелочных часов Android */
+  function parseTime(v) {
+    v = String(v).trim();
+    var hh, mm, m = /^(\d{1,2}):(\d{1,2})$/.exec(v);
+    if (m) { hh = +m[1]; mm = +m[2]; }
+    else {
+      var d = v.replace(/\D/g, '');
+      if (!d || d.length > 4) return null;
+      hh = d.length <= 2 ? +d : +d.slice(0, -2); mm = d.length <= 2 ? 0 : +d.slice(-2);
+    }
+    return hh < 24 && mm < 60 ? pad2(hh) + ':' + pad2(mm) : null;
+  }
+  function enhanceTime(el) {
+    el.type = 'text'; el.className = (el.className + ' tin').trim(); el.maxLength = 5; el.placeholder = 'ЧЧ:ММ'; el.autocomplete = 'off';
+    el.setAttribute('inputmode', 'numeric'); el.setAttribute('enterkeyhint', 'done');
+    el.addEventListener('focus', function () { el.dataset.prev = el.value; setTimeout(function () { try { el.select(); } catch (e) {} }, 0); });
+    el.addEventListener('input', function (e) {
+      if (e.inputType && e.inputType.indexOf('delete') === 0) return;
+      var d = el.value.replace(/\D/g, '').slice(0, 4);
+      el.value = d.length > 2 ? d.slice(0, -2) + ':' + d.slice(-2) : d;
+    });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') el.blur(); });
+    el.addEventListener('change', function (e) {
+      var v = parseTime(el.value);
+      if (v) el.value = v;
+      else { e.stopImmediatePropagation(); el.value = el.dataset.prev || ''; toast('Введите время в формате ЧЧ:ММ, например 08:30', { kind: 'err' }); }
+    });
+  }
+  function timesChanged() { saveTimes(); buildTimes(); refreshWidget(); }
+
+  function buildTimes() {
+    var box = $('timeBox'), S = curSet(), sl = S.slots;
+    box.replaceChildren();
+
+    var seg = h('div', 'seg'), nameBtn = null;
+    times.sets.forEach(function (x) {
+      var b = h('button', x.id === S.id ? 'active' : '', x.name);
+      if (x.id === S.id) nameBtn = b;
+      b.addEventListener('click', function () { editSet = x.id; buildTimes(); });
+      seg.appendChild(b);
+    });
+    var addSet = h('button', '', '+ Набор');
+    addSet.addEventListener('click', function () {
+      if (times.sets.length >= 6) { toast('Не больше 6 наборов', { kind: 'err' }); return; }
+      var ns = { id: 't' + Date.now().toString(36), name: 'Набор ' + (times.sets.length + 1), slots: clone(S.slots) };
+      times.sets.push(ns); editSet = ns.id; saveTimes(); buildTimes(); toast('Набор создан как копия текущего');
+    });
+    seg.appendChild(addSet);
+    box.appendChild(seg);
+
+    var nm = h('div', 'nm');
+    nm.appendChild(inp('text', S.name, 'Название набора', '', function (e) {
+      S.name = e.target.value.trim() ? e.target.value : 'Набор'; saveTimes();
+      if (nameBtn) nameBtn.textContent = S.name;
+    }));
+    var delSet = h('button', 'btn', 'Удалить');
+    delSet.disabled = times.sets.length < 2;
+    delSet.addEventListener('click', function () {
+      undoable('Набор удалён', 't', function () {
+        times.sets = times.sets.filter(function (x) { return x.id !== S.id; });
+        times.dayMap = times.dayMap.map(function (id) { return id === S.id ? times.sets[0].id : id; });
+        editSet = times.sets[0].id; timesChanged();
+      });
+    });
+    nm.appendChild(delSet);
+    box.appendChild(nm);
+
+    box.appendChild(h('div', 'lbl', 'Звонки (' + sl.length + ')' + (sl.length ? ' · ' + sl[0].start + '–' + sl[sl.length - 1].end : '')));
+    sl.forEach(function (x, i) {
+      var tr = h('div', 'trow');
+      tr.appendChild(h('div', 'n', String(i + 1)));
+      tr.appendChild(timeField(x.start, 'Начало ' + (i + 1) + ' урока', function (e) {
+        if (!e.target.value) { buildTimes(); return; }
+        x.start = e.target.value;
+        if (toMin(x.end) <= toMin(x.start)) x.end = fmt(toMin(x.start) + 45);
+        timesChanged();
+      }));
+      tr.appendChild(timeField(x.end, 'Конец ' + (i + 1) + ' урока', function (e) {
+        if (!e.target.value) { buildTimes(); return; }
+        if (toMin(e.target.value) <= toMin(x.start)) { toast('Конец урока должен быть позже начала', { kind: 'err' }); buildTimes(); return; }
+        x.end = e.target.value; timesChanged();
+      }));
+      var del = icon('×', 'Удалить звонок', function () {
+        undoable('Звонок удалён', 't', function () { sl.splice(i, 1); timesChanged(); });
+      }, 'dng');
+      del.disabled = sl.length < 2;
+      tr.appendChild(del);
+      box.appendChild(tr);
+
+      if (i < sl.length - 1) {
+        var nx = sl[i + 1], br = h('div', 'brow');
+        br.appendChild(h('span', '', 'Перемена'));
+        br.appendChild(numField(Math.max(0, toMin(nx.start) - toMin(x.end)), 0, 120, function (e) {
+          var b = Math.max(0, Math.min(120, Math.round(+e.target.value) || 0));
+          var delta = toMin(x.end) + b - toMin(nx.start);
+          if (toMin(sl[sl.length - 1].end) + delta > 1439) { toast('Уроки не помещаются в сутки', { kind: 'err' }); buildTimes(); return; }
+          for (var j = i + 1; j < sl.length; j++) { sl[j].start = fmt(toMin(sl[j].start) + delta); sl[j].end = fmt(toMin(sl[j].end) + delta); }
+          timesChanged();
+        }));
+        br.appendChild(h('span', '', 'мин'));
+        box.appendChild(br);
+      }
+    });
+
+    var bt = h('div', 'btns');
+    var addSlot = h('button', 'btn pri', '+ Добавить звонок');
+    addSlot.addEventListener('click', function () {
+      if (sl.length >= 12) { toast('Не больше 12 звонков', { kind: 'err' }); return; }
+      var last = sl[sl.length - 1];
+      var b = sl.length > 1 ? Math.max(0, toMin(last.start) - toMin(sl[sl.length - 2].end)) : 10;
+      var st = last ? toMin(last.end) + b : 8 * 60 + 30;
+      if (st + 45 > 1439) { toast('Больше нет места в сутках', { kind: 'err' }); return; }
+      sl.push({ start: fmt(st), end: fmt(st + 45) });
+      timesChanged();
+    });
+    bt.appendChild(addSlot);
+    [-5, 5].forEach(function (d) {
+      var b = h('button', 'btn', 'Все ' + (d < 0 ? '\u2212' : '+') + '5 мин');
+      b.addEventListener('click', function () {
+        if (!sl.length || toMin(sl[0].start) + d < 0 || toMin(sl[sl.length - 1].end) + d > 1439) { toast('Сдвиг выходит за пределы суток', { kind: 'err' }); return; }
+        undoable('Все звонки сдвинуты на ' + (d < 0 ? '\u2212' : '+') + '5 мин', 't', function () {
+          sl.forEach(function (x) { x.start = fmt(toMin(x.start) + d); x.end = fmt(toMin(x.end) + d); });
+          timesChanged();
+        });
+      });
+      bt.appendChild(b);
+    });
+    box.appendChild(bt);
+    box.appendChild(h('p', 'hint', 'Изменение перемены сдвигает все следующие уроки. N-й предмет всегда звенит по N-му звонку; список предметов не меняется.'));
+
+    /* быстрое заполнение */
+    box.appendChild(h('div', 'sep'));
+    var fold = h('details', 'fold');
+    fold.appendChild(h('summary', '', 'Быстро заполнить набор'));
+    var g = h('div', 'gen');
+    var first = sl.length ? sl[0].start : '08:30';
+    var dur = sl.length ? Math.max(1, toMin(sl[0].end) - toMin(sl[0].start)) : 45;
+    var brk = sl.length > 1 ? Math.max(0, toMin(sl[1].start) - toMin(sl[0].end)) : 10;
+    var f1 = timeField(first, 'Первый урок', function () {}), f2 = numField(dur, 5, 180, function () {}), f3 = numField(brk, 0, 120, function () {}), f4 = numField(sl.length || 7, 1, 12, function () {});
+    [['Первый урок', f1], ['Длительность, мин', f2], ['Перемена, мин', f3], ['Уроков', f4]].forEach(function (a) {
+      var l = h('label', 'fl'); l.append(h('span', '', a[0]), a[1]); g.appendChild(l);
+    });
+    fold.appendChild(h('div', 'lbl', 'Шаблоны: урок / перемена, мин'));
+    var pr = h('div', 'seg');
+    [[45, 10], [40, 10], [45, 5], [35, 10]].forEach(function (p) {
+      var b = h('button', '', p[0] + ' / ' + p[1]);
+      b.addEventListener('click', function () { f2.value = p[0]; f3.value = p[1]; });
+      pr.appendChild(b);
+    });
+    fold.appendChild(pr);
+    fold.appendChild(g);
+    var go = h('button', 'btn pri', 'Применить к набору');
+    go.style.marginTop = '12px'; go.style.width = '100%';
+    go.addEventListener('click', function () {
+      var n = Math.max(1, Math.min(12, +f4.value || 1));
+      var gen = genSlots(f1.value || '08:30', Math.max(5, +f2.value || 45), Math.max(0, +f3.value || 0), n);
+      if (!gen.length) { toast('Не удалось построить звонки: проверьте значения', { kind: 'err' }); return; }
+      undoable('Звонки обновлены', 't', function () { S.slots = gen; timesChanged(); });
+    });
+    fold.appendChild(go);
+    box.appendChild(fold);
+
+    /* какой набор в какой день */
+    box.appendChild(h('div', 'sep'));
+    box.appendChild(h('div', 'lbl', 'Какой набор действует в день'));
+    var dm = h('div', 'dm');
+    DAYS_S.forEach(function (d, i) {
+      var sel = document.createElement('select'); sel.setAttribute('aria-label', DAYS[i]);
+      times.sets.forEach(function (x) { var o = document.createElement('option'); o.value = x.id; o.textContent = x.name; sel.appendChild(o); });
+      sel.value = times.dayMap[i];
+      sel.addEventListener('change', function () { times.dayMap[i] = sel.value; saveTimes(); editDay = i; refreshWidget(); });
+      dm.append(h('span', '', d), sel);
+    });
+    box.appendChild(dm);
+  }
+
+  /* ---------- старт ---------- */
+  function pickInitialDay() {
+    var t = todayIdx();
+    if (t >= 0 && lessonsOf(t).length) { viewDay = t; return; }
+    var from = t >= 0 ? t : 5;
+    for (var k = 1; k <= 6; k++) {
+      var d = (from + k) % 6;
+      if (lessonsOf(d).length) { viewDay = d; return; }
+    }
+    viewDay = 0;
+  }
+
+  viewWeek = weekNow();
+  buildSwatches();
+  pickInitialDay();
+  if (settings.sim.on) viewDay = settings.sim.day;
+  editDay = viewDay;
+  sync();
+  applyTheme();
+  render();
+  showTab(settings.tab);
+  booted = true;
+  if (bootErr.length) toast('Часть данных была повреждена и заменена значениями по умолчанию. Копия сохранена.', { kind: 'err' });
+
+  /* обновление раз в минуту (по границе минуты) и раз в секунду только для 4×2 на видимом экране */
+  (function minute() {
+    setTimeout(function () { if (!document.hidden) tick(); minute(); }, 60000 - (Date.now() % 60000) + 300);
+  })();
+  setInterval(function () { if (!document.hidden && wVisible && settings.size === '4x2') heroTick(); }, 1000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); else tick(); });
+  window.addEventListener('pagehide', flush);
+  var lastErr = 0;
+  window.addEventListener('error', function () {
+    var n = Date.now(); if (n - lastErr < 5000) return; lastErr = n;
+    toast('Что-то пошло не так. Попробуйте ещё раз', { kind: 'err' });
+  });
+})();
+</script>
+</body>
+</html>
