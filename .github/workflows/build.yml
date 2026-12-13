@@ -57,24 +57,32 @@ jobs:
 
           cat > $APP/res/layout/schedule_widget.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/root"
               android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:orientation="vertical"
-              android:padding="12dp"
-              android:background="@drawable/widget_bg">
-              <TextView android:id="@+id/title"
-                  android:layout_width="match_parent" android:layout_height="wrap_content"
-                  android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" />
-              <TextView android:id="@+id/status"
-                  android:layout_width="match_parent" android:layout_height="wrap_content"
-                  android:textColor="#7CC4FF" android:textSize="12sp" android:maxLines="1" />
-              <TextView android:id="@+id/list"
-                  android:layout_width="match_parent" android:layout_height="wrap_content"
-                  android:layout_marginTop="6dp"
-                  android:textColor="#E6EEF8" android:textSize="13sp" android:maxLines="5" android:ellipsize="end" />
-          </LinearLayout>
+              android:layout_height="match_parent">
+              <ImageView android:id="@+id/bg"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:scaleType="fitXY"
+                  android:contentDescription="@null" />
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:orientation="vertical"
+                  android:padding="14dp">
+                  <TextView android:id="@+id/title"
+                      android:layout_width="match_parent" android:layout_height="wrap_content"
+                      android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" />
+                  <TextView android:id="@+id/status"
+                      android:layout_width="match_parent" android:layout_height="wrap_content"
+                      android:textColor="#7CC4FF" android:textSize="12sp" android:maxLines="1" />
+                  <TextView android:id="@+id/list"
+                      android:layout_width="match_parent" android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:textColor="#E6EEF8" android:textSize="13sp" android:maxLines="5" android:ellipsize="end" />
+              </LinearLayout>
+          </FrameLayout>
           EOF
 
           cat > $PKG/MainActivity.java <<'EOF'
@@ -143,8 +151,14 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.content.res.Configuration;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
           import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.os.Build;
+          import android.os.Bundle;
           import android.text.SpannableStringBuilder;
           import android.text.Spanned;
           import android.text.style.ForegroundColorSpan;
@@ -160,7 +174,16 @@ jobs:
             static final String TICK = "com.schedule.widget.TICK";
             static final String[] DAYS = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"};
 
+            static class Style {
+              int c1, c2, text, ink, accent;
+              float r;
+            }
+
             @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { render(c, m, ids); }
+
+            @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) {
+              render(c, m, new int[]{id});
+            }
 
             @Override public void onReceive(Context c, Intent i) {
               super.onReceive(c, i);
@@ -216,31 +239,145 @@ jobs:
               return out;
             }
 
+            /* ---------- оформление из настроек приложения ---------- */
+            static int a255(double a) { return (int) Math.round(Math.max(0, Math.min(1, a)) * 255); }
+
+            static double lum(int c) {
+              return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0;
+            }
+
+            static int blend(int a, int b, float t) {
+              return Color.rgb(
+                  Math.round(Color.red(a) * (1 - t) + Color.red(b) * t),
+                  Math.round(Color.green(a) * (1 - t) + Color.green(b) * t),
+                  Math.round(Color.blue(a) * (1 - t) + Color.blue(b) * t));
+            }
+
+            static Style style(Context c, JSONObject st, String week) {
+              String theme = st.optString("theme", "system");
+              double dop = 0.96;
+              int dr = 26;
+              String dac = "#38BDF8";
+              if (theme.equals("glass")) { dop = 0.55; dac = "#6AA8FF"; }
+              else if (theme.equals("dark")) { dop = 0.92; dr = 22; dac = "#7C8CFF"; }
+              else if (theme.equals("light")) { dop = 0.90; dr = 22; dac = "#3B7BFF"; }
+              else if (theme.equals("classic")) { dop = 1.0; dr = 22; dac = "#FFC857"; }
+              else theme = "system";
+
+              JSONObject all = st.optJSONObject("themes");
+              JSONObject t = all == null ? null : all.optJSONObject(theme);
+              if (t == null) t = new JSONObject();
+              double op = Math.max(0, Math.min(1, t.optDouble("op", dop)));
+              int r = t.optInt("r", dr);
+              int accent;
+              try { accent = Color.parseColor(t.optString("accent", dac)); }
+              catch (Exception e) { accent = Color.parseColor(dac); }
+
+              String sch = st.optString("scheme", "auto");
+              boolean night = sch.equals("auto")
+                  ? (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                  : sch.equals("dark");
+              boolean odd = week.equals("odd");
+
+              Style s = new Style();
+              s.accent = accent;
+              s.r = r;
+              int text;
+              if (odd) {
+                s.c1 = Color.argb(a255(Math.max(op, 0.86)), 0, 0, 0);
+                s.c2 = s.c1;
+                text = 0xFFF4F6FB;
+              } else if (theme.equals("dark")) {
+                s.c1 = Color.argb(a255(op), 20, 22, 30);
+                s.c2 = s.c1;
+                text = 0xFFF4F6FB;
+              } else if (theme.equals("light")) {
+                s.c1 = Color.argb(a255(op), 255, 255, 255);
+                s.c2 = s.c1;
+                text = 0xFF16202E;
+              } else if (theme.equals("glass")) {
+                s.c1 = Color.argb(a255(op * 0.62), 255, 255, 255);
+                s.c2 = Color.argb(a255(op * 0.30), 255, 255, 255);
+                text = 0xFFFFFFFF;
+              } else if (theme.equals("classic")) {
+                s.c1 = Color.argb(a255(op), 0xD1, 0x8B, 0x20);
+                s.c2 = Color.argb(a255(op), 0x79, 0x40, 0x00);
+                text = 0xFFFFFFFF;
+              } else if (night) {
+                s.c1 = Color.argb(a255(op), 18, 26, 46);
+                s.c2 = Color.argb(a255(op), 9, 13, 25);
+                text = 0xFFEAF2FB;
+              } else {
+                s.c1 = Color.argb(a255(op), 255, 255, 255);
+                s.c2 = Color.argb(a255(op), 235, 244, 252);
+                text = 0xFF0F2236;
+              }
+              if (!st.optBoolean("textAuto", true)) {
+                try { text = Color.parseColor(st.optString("text", "#FFFFFF")); } catch (Exception e) { }
+              }
+              s.text = text;
+              s.ink = lum(text) < 0.5 ? blend(accent, 0xFF06304F, 0.38f) : accent;
+              return s;
+            }
+
+            static int[] sizeOf(Context c, AppWidgetManager m, int id) {
+              Bundle o = m.getAppWidgetOptions(id);
+              boolean land = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+              int w = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+              int h = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
+              if (w <= 0) w = 250;
+              if (h <= 0) h = 110;
+              return new int[]{w, h};
+            }
+
+            static Bitmap bg(Context c, Style s, int wDp, int hDp) {
+              float d = c.getResources().getDisplayMetrics().density;
+              int w = Math.max(2, Math.round(wDp * d));
+              int h = Math.max(2, Math.round(hDp * d));
+              float k = 1f;
+              if ((long) w * h > 1000000L) k = (float) Math.sqrt(1000000.0 / ((double) w * h));
+              w = Math.max(2, Math.round(w * k));
+              h = Math.max(2, Math.round(h * k));
+              Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+              GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{s.c1, s.c2});
+              g.setCornerRadius(Math.min(s.r * d * k, Math.min(w, h) / 2f));
+              g.setBounds(0, 0, w, h);
+              g.draw(new Canvas(b));
+              return b;
+            }
+
             static void render(Context c, AppWidgetManager m, int[] ids) {
-              RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.schedule_widget);
+              SharedPreferences sp = c.getSharedPreferences("sw", Context.MODE_PRIVATE);
+              JSONObject st;
+              try {
+                String raw = sp.getString("settings", "");
+                st = new JSONObject(raw.isEmpty() ? "{}" : raw);
+              } catch (Exception ex) {
+                st = new JSONObject();
+              }
+              boolean flip = st.optBoolean("weekFlip", false);
+              Calendar cal = Calendar.getInstance();
+              Style s = style(c, st, weekOf(cal, flip));
+
+              String title = "Расписание", status = "";
+              CharSequence list = "";
               long delay = 30;
               try {
-                SharedPreferences sp = c.getSharedPreferences("sw", Context.MODE_PRIVATE);
                 String a = sp.getString("subj", ""), b = sp.getString("times", "");
                 if (a.isEmpty() || b.isEmpty()) {
-                  v.setTextViewText(R.id.title, "Расписание");
-                  v.setTextViewText(R.id.status, "Откройте приложение один раз");
-                  v.setTextViewText(R.id.list, "");
+                  status = "Откройте приложение один раз";
                 } else {
                   JSONObject subj = new JSONObject(a), times = new JSONObject(b);
-                  boolean flip = false;
-                  try { flip = new JSONObject(sp.getString("settings", "{}")).optBoolean("weekFlip", false); } catch (Exception ex) { }
-                  Calendar cal = Calendar.getInstance();
                   int now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
                   int day = dowOf(cal);
                   List<String[]> L = day < 6 ? lessons(subj, times, weekOf(cal, flip), day) : new ArrayList<String[]>();
                   int cur = -1, next = -1;
                   for (int i = 0; i < L.size(); i++) {
-                    int s = mins(L.get(i)[2]), e = mins(L.get(i)[3]);
-                    if (now >= s && now < e) cur = i;
-                    if (next < 0 && s > now) next = i;
+                    int s0 = mins(L.get(i)[2]), e0 = mins(L.get(i)[3]);
+                    if (now >= s0 && now < e0) cur = i;
+                    if (next < 0 && s0 > now) next = i;
                   }
-                  String title = DAYS[day], status;
+                  title = DAYS[day];
                   if (cur >= 0) {
                     status = (cur + 1) + "-й урок идёт · до " + L.get(cur)[3];
                     delay = Math.max(1, mins(L.get(cur)[3]) - now);
@@ -262,29 +399,41 @@ jobs:
                   SpannableStringBuilder sb = new SpannableStringBuilder();
                   for (int i = from; i < L.size() && i < from + 4; i++) {
                     String[] l = L.get(i);
-                    int st = sb.length();
+                    int p0 = sb.length();
                     sb.append(i == cur ? "▶ " : "   ").append(String.valueOf(i + 1)).append("  ").append(l[2]).append("  ").append(l[0].isEmpty() ? "—" : l[0]);
                     if (!l[1].isEmpty()) sb.append(" · ").append(l[1]);
                     if (i == cur) {
-                      sb.setSpan(new StyleSpan(Typeface.BOLD), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                      sb.setSpan(new ForegroundColorSpan(0xFF7CC4FF), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                      sb.setSpan(new StyleSpan(Typeface.BOLD), p0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                      sb.setSpan(new ForegroundColorSpan(s.ink), p0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
                     if (i < L.size() - 1 && i < from + 3) sb.append("\n");
                   }
-                  v.setTextViewText(R.id.title, title);
-                  v.setTextViewText(R.id.status, status);
-                  v.setTextViewText(R.id.list, sb);
+                  list = sb;
                 }
               } catch (Exception ex) {
-                v.setTextViewText(R.id.title, "Расписание");
-                v.setTextViewText(R.id.status, "Откройте приложение");
-                v.setTextViewText(R.id.list, "");
+                title = "Расписание";
+                status = "Откройте приложение";
+                list = "";
               }
+
               Intent li = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-              if (li != null) {
-                v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, li, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+              PendingIntent open = li == null ? null
+                  : PendingIntent.getActivity(c, 0, li, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+              for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.schedule_widget);
+                int[] sz = sizeOf(c, m, id);
+                v.setImageViewBitmap(R.id.bg, bg(c, s, sz[0], sz[1]));
+                v.setTextViewText(R.id.title, title);
+                v.setTextColor(R.id.title, s.text);
+                v.setTextViewText(R.id.status, status);
+                v.setTextColor(R.id.status, s.ink);
+                v.setTextViewText(R.id.list, list);
+                v.setTextColor(R.id.list, s.text);
+                if (open != null) v.setOnClickPendingIntent(R.id.root, open);
+                m.updateAppWidget(id, v);
               }
-              m.updateAppWidget(ids, v);
+
               long at = (System.currentTimeMillis() / 60000L + Math.min(delay, 15)) * 60000L + 2000L;
               AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
               if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC, at, tickIntent(c));
