@@ -8,24 +8,305 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - name: Install dependencies
         run: npm install
+
       - name: Add Android platform
         run: npx cap add android
+
       - name: Sync web assets
         run: npx cap sync android
+
+      - name: Add home screen widget
+        run: |
+          set -e
+          APP=android/app/src/main
+          PKG=$APP/java/com/schedule/widget
+          mkdir -p $APP/res/xml $APP/res/layout $APP/res/drawable $PKG
+
+          cat > $APP/res/xml/schedule_widget_info.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/schedule_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
+
+          cat > $APP/res/drawable/widget_bg.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#E6101830" />
+              <corners android:radius="20dp" />
+          </shape>
+          EOF
+
+          cat > $APP/res/layout/schedule_widget.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="12dp"
+              android:background="@drawable/widget_bg">
+              <TextView android:id="@+id/title"
+                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" />
+              <TextView android:id="@+id/status"
+                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:textColor="#7CC4FF" android:textSize="12sp" android:maxLines="1" />
+              <TextView android:id="@+id/list"
+                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:layout_marginTop="6dp"
+                  android:textColor="#E6EEF8" android:textSize="13sp" android:maxLines="5" android:ellipsize="end" />
+          </LinearLayout>
+          EOF
+
+          cat > $PKG/MainActivity.java <<'EOF'
+          package com.schedule.widget;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.webkit.JavascriptInterface;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            private final Handler handler = new Handler(Looper.getMainLooper());
+            private final Runnable loop = new Runnable() {
+              @Override public void run() { push(); handler.postDelayed(this, 4000); }
+            };
+            private static final String JS = "(function(){try{if(window.SWNative){SWNative.save(localStorage.getItem('sw.subjects.v1')||'',localStorage.getItem('sw.times.v1')||'',localStorage.getItem('sw.settings.v3')||'');}}catch(e){}})()";
+
+            public class NativeBridge {
+              @JavascriptInterface
+              public void save(String subj, String times, String settings) {
+                SharedPreferences sp = getSharedPreferences("sw", Context.MODE_PRIVATE);
+                boolean same = subj.equals(sp.getString("subj", null))
+                    && times.equals(sp.getString("times", null))
+                    && settings.equals(sp.getString("settings", null));
+                if (same) return;
+                sp.edit().putString("subj", subj).putString("times", times).putString("settings", settings).apply();
+                ScheduleWidget.updateAll(MainActivity.this);
+              }
+            }
+
+            private void push() {
+              if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(JS, null);
+              }
+            }
+
+            @Override public void onCreate(Bundle b) {
+              super.onCreate(b);
+              getBridge().getWebView().addJavascriptInterface(new NativeBridge(), "SWNative");
+            }
+
+            @Override public void onResume() {
+              super.onResume();
+              handler.post(loop);
+            }
+
+            @Override public void onPause() {
+              push();
+              handler.removeCallbacks(loop);
+              super.onPause();
+            }
+          }
+          EOF
+
+          cat > $PKG/ScheduleWidget.java <<'EOF'
+          package com.schedule.widget;
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Typeface;
+          import android.os.Build;
+          import android.text.SpannableStringBuilder;
+          import android.text.Spanned;
+          import android.text.style.ForegroundColorSpan;
+          import android.text.style.StyleSpan;
+          import android.widget.RemoteViews;
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.List;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class ScheduleWidget extends AppWidgetProvider {
+            static final String TICK = "com.schedule.widget.TICK";
+            static final String[] DAYS = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"};
+
+            @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { render(c, m, ids); }
+
+            @Override public void onReceive(Context c, Intent i) {
+              super.onReceive(c, i);
+              if (TICK.equals(i.getAction())) updateAll(c);
+            }
+
+            @Override public void onDisabled(Context c) {
+              AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+              am.cancel(tickIntent(c));
+            }
+
+            static PendingIntent tickIntent(Context c) {
+              Intent i = new Intent(c, ScheduleWidget.class).setAction(TICK);
+              return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            }
+
+            static void updateAll(Context c) {
+              AppWidgetManager m = AppWidgetManager.getInstance(c);
+              int[] ids = m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class));
+              if (ids.length > 0) render(c, m, ids);
+            }
+
+            static int dowOf(Calendar c) { return (c.get(Calendar.DAY_OF_WEEK) + 5) % 7; }
+
+            static String weekOf(Calendar c, boolean flip) {
+              Calendar k = (Calendar) c.clone();
+              k.setFirstDayOfWeek(Calendar.MONDAY);
+              k.setMinimalDaysInFirstWeek(4);
+              boolean odd = k.get(Calendar.WEEK_OF_YEAR) % 2 == 1;
+              if (flip) odd = !odd;
+              return odd ? "odd" : "even";
+            }
+
+            static int mins(String t) {
+              String[] p = t.split(":");
+              return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
+            }
+
+            static List<String[]> lessons(JSONObject subj, JSONObject times, String week, int day) throws Exception {
+              List<String[]> out = new ArrayList<String[]>();
+              JSONArray d = subj.getJSONArray(week).getJSONArray(day);
+              String id = times.getJSONArray("dayMap").getString(day);
+              JSONArray sets = times.getJSONArray("sets");
+              JSONArray slots = sets.getJSONObject(0).getJSONArray("slots");
+              for (int i = 0; i < sets.length(); i++) {
+                JSONObject s = sets.getJSONObject(i);
+                if (id.equals(s.getString("id"))) slots = s.getJSONArray("slots");
+              }
+              for (int i = 0; i < d.length() && i < slots.length(); i++) {
+                JSONObject l = d.getJSONObject(i), t = slots.getJSONObject(i);
+                out.add(new String[]{l.optString("subject", ""), l.optString("room", ""), t.getString("start"), t.getString("end")});
+              }
+              return out;
+            }
+
+            static void render(Context c, AppWidgetManager m, int[] ids) {
+              RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.schedule_widget);
+              long delay = 30;
+              try {
+                SharedPreferences sp = c.getSharedPreferences("sw", Context.MODE_PRIVATE);
+                String a = sp.getString("subj", ""), b = sp.getString("times", "");
+                if (a.isEmpty() || b.isEmpty()) {
+                  v.setTextViewText(R.id.title, "Расписание");
+                  v.setTextViewText(R.id.status, "Откройте приложение один раз");
+                  v.setTextViewText(R.id.list, "");
+                } else {
+                  JSONObject subj = new JSONObject(a), times = new JSONObject(b);
+                  boolean flip = false;
+                  try { flip = new JSONObject(sp.getString("settings", "{}")).optBoolean("weekFlip", false); } catch (Exception ex) { }
+                  Calendar cal = Calendar.getInstance();
+                  int now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+                  int day = dowOf(cal);
+                  List<String[]> L = day < 6 ? lessons(subj, times, weekOf(cal, flip), day) : new ArrayList<String[]>();
+                  int cur = -1, next = -1;
+                  for (int i = 0; i < L.size(); i++) {
+                    int s = mins(L.get(i)[2]), e = mins(L.get(i)[3]);
+                    if (now >= s && now < e) cur = i;
+                    if (next < 0 && s > now) next = i;
+                  }
+                  String title = DAYS[day], status;
+                  if (cur >= 0) {
+                    status = (cur + 1) + "-й урок идёт · до " + L.get(cur)[3];
+                    delay = Math.max(1, mins(L.get(cur)[3]) - now);
+                  } else if (next >= 0) {
+                    status = (next == 0 ? "Уроки начнутся в " : "Перемена · звонок в ") + L.get(next)[2];
+                    delay = Math.max(1, mins(L.get(next)[2]) - now);
+                  } else {
+                    status = L.isEmpty() ? "Сегодня уроков нет" : "Уроки на сегодня закончились";
+                    for (int k = 1; k <= 7; k++) {
+                      Calendar n = (Calendar) cal.clone();
+                      n.add(Calendar.DAY_OF_YEAR, k);
+                      int d = dowOf(n);
+                      if (d >= 6) continue;
+                      List<String[]> N = lessons(subj, times, weekOf(n, flip), d);
+                      if (!N.isEmpty()) { L = N; title = (k == 1 ? "Завтра · " : "") + DAYS[d]; break; }
+                    }
+                  }
+                  int from = cur >= 0 ? cur : Math.max(next, 0);
+                  SpannableStringBuilder sb = new SpannableStringBuilder();
+                  for (int i = from; i < L.size() && i < from + 4; i++) {
+                    String[] l = L.get(i);
+                    int st = sb.length();
+                    sb.append(i == cur ? "▶ " : "   ").append(String.valueOf(i + 1)).append("  ").append(l[2]).append("  ").append(l[0].isEmpty() ? "—" : l[0]);
+                    if (!l[1].isEmpty()) sb.append(" · ").append(l[1]);
+                    if (i == cur) {
+                      sb.setSpan(new StyleSpan(Typeface.BOLD), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                      sb.setSpan(new ForegroundColorSpan(0xFF7CC4FF), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
+                    if (i < L.size() - 1 && i < from + 3) sb.append("\n");
+                  }
+                  v.setTextViewText(R.id.title, title);
+                  v.setTextViewText(R.id.status, status);
+                  v.setTextViewText(R.id.list, sb);
+                }
+              } catch (Exception ex) {
+                v.setTextViewText(R.id.title, "Расписание");
+                v.setTextViewText(R.id.status, "Откройте приложение");
+                v.setTextViewText(R.id.list, "");
+              }
+              Intent li = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+              if (li != null) {
+                v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, li, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+              }
+              m.updateAppWidget(ids, v);
+              long at = (System.currentTimeMillis() / 60000L + Math.min(delay, 15)) * 60000L + 2000L;
+              AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+              if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC, at, tickIntent(c));
+              else am.set(AlarmManager.RTC, at, tickIntent(c));
+            }
+          }
+          EOF
+
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          r = '<receiver android:name=".ScheduleWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.schedule.widget.TICK"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/schedule_widget_info"/></receiver>'
+          assert '</application>' in s
+          open(p, 'w', encoding='utf-8').write(s.replace('</application>', r + '</application>'))
+          PY
+
       - name: Build debug APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
